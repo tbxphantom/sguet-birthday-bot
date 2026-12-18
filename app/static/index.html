@@ -1,154 +1,735 @@
 <!DOCTYPE html>
-<html lang="vi">
+<!--
+================================================================================
+GIA PHẢ SGUET — BIRTHDAY BOT & CONTENT STUDIO (SAAS UI REDESIGN v2.0)
+================================================================================
+GHI CHÚ KỸ THUẬT CHO BACKEND RENDER (FastAPI):
+1. ĐÃ GIỮ NGUYÊN 100% HỢP ĐỒNG LOGIC & SELECTOR BACKEND:
+   - Biến toàn cục: APP_STATE, QUICK_DRAFTS
+   - Toàn bộ hàm cốt lõi: showToast, copyText, switchTab, loadState, renderAll,
+     escapeHtml, renderUpcoming, switchCardTemplate, copyCardDraft, saveQuickPatch,
+     renderMissingTable, saveRowOverride, runQuickGen, updateQuickGenDisplay,
+     saveConfig, uploadSheetFile, syncSheet, triggerNotifyTest.
+   - Toàn bộ DOM ID bắt buộc:
+     syncStatusText, toast, statsGrid, stTotal, stUpcoming, stMissDob, stMissDept,
+     stHints, tabBtn-upcoming, tabBtn-missing, tabBtn-studio, tabBtn-config,
+     tab-upcoming, tab-missing, tab-studio, tab-config, windowDays, upcomingList,
+     up_dept_{key}, up_pro_{key}, up_fb_{key}, draft_{key}, searchMember,
+     missingFilter, missingTableBody, tb_dob_{key}, tb_gen_{key}, tb_dept_{key},
+     tb_pro_{key}, tb_fb_{key}, qgName, qgGen, qgPronoun, qgDept, qgFb, qgStyle,
+     qgOutput, cfgSheetUrl, sheetFileInput, cfgTgToken, tgStatusHint, cfgTgChats,
+     cfgWebhook, cfgAdvanceDays, cfgNotifyTime.
+   - Toàn bộ API Endpoint: GET /api/state, POST /api/config, POST /api/sync,
+     POST /api/upload, POST /api/members/{key}/override, POST /api/generate,
+     POST /api/notify/test?days=3, GET /health.
+
+2. NHỮNG NÂNG CẤP GIAO DIỆN & TRẢI NGHIỆM (UI/UX):
+   - Hệ thống Design Tokens (:root Dark Mode mặc định #0B1020 + Light Mode toggle).
+   - Typography: Be Vietnam Pro + Inter, số liệu tabular-nums, bài đăng dùng font
+     sans-serif tự nhiên (loại bỏ hoàn toàn font monospace trên nội dung bài chúc).
+   - Thay 100% emoji trên giao diện bằng bộ icon SVG Lucide đồng nhất (stroke 1.75).
+   - Thẻ thành viên 2 cột: Cột trái thông tin + accordion sửa nhanh gọn gàng;
+     Cột phải mô phỏng khung bài đăng Fanpage Facebook SGUET (highlight link tag xanh,
+     chuyển đổi mượt giữa chế độ "Xem trước" và "Chỉnh sửa trực tiếp").
+   - Thẻ "HÔM NAY SINH NHẬT" ghim đầu bảng, viền gradient hồng-cam (#FF5C93 -> #FF9A4D)
+     kèm dải ruy-băng/confetti CSS nhẹ.
+   - Vi tương tác: Nút Copy đổi sang "Đã copy ✓" màu xanh lục trong 2s, Skeleton
+     loading, Empty state SVG, Error banner có nút Thử lại, thanh tiến độ rà soát
+     dữ liệu, ẩn/hiện token bằng icon mắt, kiểm tra kết nối trực tiếp, và thanh
+     thao tác dính đáy (sticky bottom bar) trên màn hình di động.
+   - Tích hợp sẵn dữ liệu mẫu 6 thành viên SGUET (FALLBACK_STATE) để có thể mở
+     file HTML độc lập (file://) xem trước toàn bộ tính năng khi chưa bật server.
+================================================================================
+-->
+<html lang="vi" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SGUET Birthday Bot & Content Studio</title>
+  <title>Gia Phả SGUET — Birthday Bot &amp; Content Studio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
-    body { font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #0f172a; color: #e2e8f0; }
-    .card { background: #1e293b; border: 1px solid #334155; border-radius: 0.875rem; }
-    .tab-active { background: #2563eb; color: #fff; }
-    .tab-inactive { background: #1e293b; color: #94a3b8; border: 1px solid #334155; }
-    textarea, input, select { background: #0f172a; border: 1px solid #334155; color: #f8fafc; border-radius: 0.5rem; padding: 0.5rem 0.75rem; }
-    textarea:focus, input:focus, select:focus { outline: none; border-color: #3b82f6; }
+    /* =========================================================================
+       1. DESIGN TOKENS & THEME VARIABLES (DARK DEFAULT + LIGHT MODE)
+       ========================================================================= */
+    :root {
+      --bg: #0B1020;
+      --bg-glow-1: rgba(79, 124, 255, 0.13);
+      --bg-glow-2: rgba(124, 92, 255, 0.10);
+      --header-bg: rgba(11, 16, 32, 0.78);
+      --surface: #111832;
+      --surface-2: #172042;
+      --surface-3: #1E2A54;
+      --fb-card-bg: #151D3B;
+      --fb-card-inner: #0E152C;
+      --input-bg: #0B1124;
+      --border: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.15);
+      --text-primary: #F8FAFC;
+      --text-secondary: #CBD5E1;
+      --text-muted: #8B9BB4;
+
+      --primary: #4F7CFF;
+      --primary-2: #7C5CFF;
+      --primary-grad: linear-gradient(135deg, #4F7CFF 0%, #7C5CFF 100%);
+      --bday-grad: linear-gradient(135deg, #FF5C93 0%, #FF9A4D 100%);
+
+      --success: #22C55E;
+      --success-soft: rgba(34, 197, 94, 0.14);
+      --warning: #F59E0B;
+      --warning-soft: rgba(245, 158, 11, 0.14);
+      --danger: #EF4444;
+      --danger-soft: rgba(239, 68, 68, 0.14);
+      --info: #38BDF8;
+      --info-soft: rgba(56, 189, 248, 0.14);
+
+      --shadow-card: 0 10px 30px -10px rgba(2, 6, 23, 0.55), 0 1px 0 0 rgba(255, 255, 255, 0.04) inset;
+      --shadow-hover: 0 18px 36px -12px rgba(2, 6, 23, 0.7), 0 0 0 1px rgba(79, 124, 255, 0.28);
+      --radius-lg: 16px;
+      --radius-md: 12px;
+      --radius-sm: 9px;
+    }
+
+    html[data-theme="light"] {
+      --bg: #F4F7FE;
+      --bg-glow-1: rgba(79, 124, 255, 0.09);
+      --bg-glow-2: rgba(124, 92, 255, 0.07);
+      --header-bg: rgba(255, 255, 255, 0.84);
+      --surface: #FFFFFF;
+      --surface-2: #F1F5FC;
+      --surface-3: #E6ECF8;
+      --fb-card-bg: #F8FAFF;
+      --fb-card-inner: #FFFFFF;
+      --input-bg: #FFFFFF;
+      --border: rgba(15, 23, 42, 0.085);
+      --border-strong: rgba(15, 23, 42, 0.16);
+      --text-primary: #0F172A;
+      --text-secondary: #334155;
+      --text-muted: #64748B;
+
+      --success-soft: rgba(34, 197, 94, 0.12);
+      --warning-soft: rgba(245, 158, 11, 0.13);
+      --danger-soft: rgba(239, 68, 68, 0.12);
+      --info-soft: rgba(14, 165, 233, 0.12);
+
+      --shadow-card: 0 6px 22px -6px rgba(15, 23, 42, 0.07), 0 1px 2px rgba(15, 23, 42, 0.04);
+      --shadow-hover: 0 14px 28px -8px rgba(79, 124, 255, 0.16), 0 0 0 1px rgba(79, 124, 255, 0.3);
+    }
+
+    /* =========================================================================
+       2. BASE TYPOGRAPHY & SURFACE STYLES
+       ========================================================================= */
+    * { box-sizing: border-box; }
+    body {
+      font-family: "Be Vietnam Pro", "Inter", system-ui, -apple-system, sans-serif;
+      background-color: var(--bg);
+      background-image:
+        radial-gradient(750px circle at 12% -6%, var(--bg-glow-1), transparent 65%),
+        radial-gradient(650px circle at 88% -4%, var(--bg-glow-2), transparent 65%);
+      background-attachment: fixed;
+      color: var(--text-primary);
+      -webkit-font-smoothing: antialiased;
+      transition: background-color 180ms ease, color 180ms ease;
+    }
+
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+
+    .app-container {
+      max-width: 1240px;
+      margin-left: auto;
+      margin-right: auto;
+    }
+
+    .glass-header {
+      background: var(--header-bg);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-card);
+      transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease, background-color 180ms ease;
+    }
+
+    .stat-card {
+      cursor: pointer;
+      position: relative;
+      overflow: hidden;
+    }
+    .stat-card:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-hover);
+      border-color: var(--border-strong);
+    }
+
+    /* =========================================================================
+       3. INPUTS, SELECTS, BUTTONS & A11Y FOCUS RINGS
+       ========================================================================= */
+    textarea, input:not([type="file"]), select {
+      font-family: "Be Vietnam Pro", "Inter", system-ui, sans-serif;
+      background: var(--input-bg);
+      border: 1px solid var(--border-strong);
+      color: var(--text-primary);
+      border-radius: var(--radius-sm);
+      padding: 0.52rem 0.75rem;
+      font-size: 0.845rem;
+      line-height: 1.45;
+      transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+    }
+    textarea::placeholder, input::placeholder { color: var(--text-muted); opacity: 0.8; }
+    textarea:hover, input:not([type="file"]):hover, select:hover {
+      border-color: rgba(79, 124, 255, 0.45);
+    }
+    textarea:focus, input:focus, select:focus, button:focus-visible, summary:focus-visible {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(79, 124, 255, 0.22);
+    }
+
+    .btn-primary {
+      background: var(--primary-grad);
+      color: #FFFFFF;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 10px;
+      font-weight: 600;
+      box-shadow: 0 6px 18px -4px rgba(79, 124, 255, 0.45);
+      transition: transform 150ms ease, box-shadow 150ms ease, filter 150ms ease;
+    }
+    .btn-primary:hover:not(:disabled) {
+      filter: brightness(1.07);
+      transform: translateY(-1px);
+      box-shadow: 0 10px 22px -4px rgba(79, 124, 255, 0.58);
+    }
+    .btn-primary:active:not(:disabled) { transform: translateY(0); }
+
+    .btn-secondary {
+      background: var(--surface-2);
+      color: var(--text-primary);
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+      font-weight: 500;
+      transition: background-color 150ms ease, border-color 150ms ease, transform 150ms ease;
+    }
+    .btn-secondary:hover:not(:disabled) {
+      background: var(--surface-3);
+      border-color: rgba(79, 124, 255, 0.4);
+    }
+
+    .btn-copied {
+      background: var(--success) !important;
+      border-color: rgba(255, 255, 255, 0.25) !important;
+      color: #FFFFFF !important;
+      box-shadow: 0 6px 18px -4px rgba(34, 197, 94, 0.5) !important;
+    }
+
+    /* =========================================================================
+       4. SEGMENTED TABS (SLIDING SAAS BAR)
+       ========================================================================= */
+    .tabs-bar {
+      display: flex;
+      gap: 6px;
+      padding: 5px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .tabs-bar::-webkit-scrollbar { display: none; }
+
+    .tab-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      white-space: nowrap;
+      padding: 9px 15px;
+      border-radius: 10px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      transition: all 170ms ease;
+      border: 1px solid transparent;
+    }
+    .tab-active {
+      background: var(--primary-grad);
+      color: #FFFFFF;
+      box-shadow: 0 4px 14px -3px rgba(79, 124, 255, 0.48);
+    }
+    .tab-inactive {
+      background: transparent;
+      color: var(--text-muted);
+    }
+    .tab-inactive:hover {
+      color: var(--text-primary);
+      background: var(--surface-2);
+    }
+
+    /* =========================================================================
+       5. BIRTHDAY TODAY HIGHLIGHT CARD & PURE-CSS CONFETTI / RIBBON
+       ========================================================================= */
+    .card-birthday-today {
+      position: relative;
+      border: 1px solid transparent;
+      background:
+        linear-gradient(var(--surface), var(--surface)) padding-box,
+        var(--bday-grad) border-box;
+      box-shadow: 0 14px 36px -10px rgba(255, 92, 147, 0.22);
+      overflow: hidden;
+    }
+    .card-birthday-today::before {
+      content: "";
+      position: absolute;
+      top: -40px;
+      right: -40px;
+      width: 170px;
+      height: 170px;
+      background:
+        radial-gradient(circle at 28% 35%, rgba(255, 92, 147, 0.35) 0 3px, transparent 4px),
+        radial-gradient(circle at 65% 25%, rgba(255, 154, 77, 0.4) 0 4px, transparent 5px),
+        radial-gradient(circle at 48% 62%, rgba(79, 124, 255, 0.35) 0 3px, transparent 4px),
+        radial-gradient(circle at 76% 68%, rgba(34, 197, 94, 0.35) 0 2.5px, transparent 3.5px),
+        radial-gradient(circle at 50% 50%, rgba(255, 92, 147, 0.14), transparent 70%);
+      pointer-events: none;
+    }
+    .bday-ribbon {
+      background: var(--bday-grad);
+      color: #FFF;
+      font-size: 0.7rem;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      padding: 4px 11px;
+      border-radius: 999px;
+      box-shadow: 0 4px 12px rgba(255, 92, 147, 0.35);
+    }
+
+    /* =========================================================================
+       6. FACEBOOK POST PREVIEW COMPONENT
+       ========================================================================= */
+    .fb-preview-shell {
+      background: var(--fb-card-bg);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+    }
+    .fb-post-box {
+      background: var(--fb-card-inner);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+    }
+    .fb-post-body {
+      font-family: "Be Vietnam Pro", "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+      font-size: 0.915rem;
+      line-height: 1.65;
+      color: var(--text-primary);
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .fb-mention-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      color: #60A5FA;
+      background: rgba(79, 124, 255, 0.14);
+      padding: 0 6px;
+      border-radius: 5px;
+      font-weight: 600;
+      text-decoration: none;
+      transition: background-color 150ms ease;
+    }
+    html[data-theme="light"] .fb-mention-tag {
+      color: #2563EB;
+      background: rgba(37, 99, 235, 0.10);
+    }
+    .fb-mention-tag:hover {
+      background: rgba(79, 124, 255, 0.25);
+      text-decoration: underline;
+    }
+
+    /* Collapsible inline editor */
+    details.quick-edit-drawer > summary { list-style: none; cursor: pointer; user-select: none; }
+    details.quick-edit-drawer > summary::-webkit-details-marker { display: none; }
+    details.quick-edit-drawer[open] .chevron-icon { transform: rotate(180deg); }
+
+    /* =========================================================================
+       7. SKELETON SHIMMER, SPINNER & REDUCED MOTION
+       ========================================================================= */
+    @keyframes spin360 { to { transform: rotate(360deg); } }
+    .spin-anim { animation: spin360 0.85s linear infinite; }
+
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.5; transform: scale(0.88); }
+    }
+    .pulse-dot { animation: pulseDot 2.2s ease-in-out infinite; }
+
+    @keyframes shimmer {
+      0% { background-position: -500px 0; }
+      100% { background-position: 500px 0; }
+    }
+    .skeleton {
+      background: linear-gradient(90deg, var(--surface-2) 25%, var(--surface-3) 50%, var(--surface-2) 75%);
+      background-size: 1000px 100%;
+      animation: shimmer 1.6s infinite linear;
+      border-radius: 10px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
   </style>
 </head>
-<body class="min-h-screen pb-16">
-  <!-- Header -->
-  <header class="border-b border-slate-800 bg-slate-900/90 sticky top-0 z-30 backdrop-blur">
-    <div class="max-w-7xl mx-auto px-4 py-4 flex flex-wrap items-center justify-between gap-3">
-      <div>
-        <div class="flex items-center gap-2">
-          <span class="px-2.5 py-1 text-xs font-bold rounded-full bg-blue-600/20 text-blue-400 border border-blue-500/30">SGUET</span>
-          <h1 class="text-xl font-bold text-white">Gia Phả SGUET — Birthday Bot & Content Studio</h1>
+<body class="min-h-screen pb-24 md:pb-16">
+
+  <!-- =========================================================================
+       1. HEADER STICKY (GLASSMORPHISM)
+       ========================================================================= -->
+  <header class="glass-header sticky top-0 z-30">
+    <div class="app-container px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3.5 min-w-0">
+        <!-- Logo SGUET dạng chip gradient -->
+        <div class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 text-white shadow-lg" style="background: var(--primary-grad);">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M20 21v-8a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8"/>
+            <path d="M4 16s.5-1 2-1 2.5 2 4 2 2.5-2 4-2 2.5 2 4 2 2-1 2-1"/>
+            <path d="M2 21h20"/>
+            <path d="M7 8v3"/><path d="M12 8v3"/><path d="M17 8v3"/>
+            <path d="M7 4h.01"/><path d="M12 4h.01"/><path d="M17 4h.01"/>
+          </svg>
         </div>
-        <p class="text-xs text-slate-400 mt-0.5" id="syncStatusText">Đang tải dữ liệu...</p>
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="px-2.5 py-0.5 text-[11px] font-extrabold tracking-wider uppercase rounded-full text-white" style="background: var(--primary-grad);">SGUET</span>
+            <h1 class="text-base sm:text-lg font-bold tracking-tight truncate" style="color: var(--text-primary);">
+              Gia Phả SGUET — Birthday Bot &amp; Content Studio
+            </h1>
+          </div>
+          <div class="flex items-center gap-2 mt-0.5 text-xs" style="color: var(--text-muted);">
+            <span id="headerSyncDot" class="w-2 h-2 rounded-full bg-emerald-400 pulse-dot shrink-0"></span>
+            <p class="truncate" id="syncStatusText">Đang tải dữ liệu...</p>
+          </div>
+        </div>
       </div>
+
+      <!-- Cụm nút hành động bên phải -->
       <div class="flex items-center gap-2">
-        <button onclick="syncSheet()" class="px-3.5 py-2 text-sm font-medium rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 transition">
-          🔄 Đồng bộ Sheet
+        <!-- Nút chuyển đổi Dark / Light Mode -->
+        <button type="button" onclick="toggleTheme()" id="themeToggleBtn" title="Đổi giao diện Sáng / Tối" aria-label="Đổi giao diện Sáng / Tối" class="btn-secondary p-2.5 flex items-center justify-center">
+          <svg id="themeIconSun" class="w-4 h-4 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>
+          </svg>
+          <svg id="themeIconMoon" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
+          </svg>
         </button>
-        <button onclick="triggerNotifyTest()" class="px-3.5 py-2 text-sm font-medium rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white transition">
-          🚀 Bắn thông báo Bot ngay
+
+        <button type="button" id="btnSyncHeader" onclick="syncSheet()" class="btn-secondary px-3.5 py-2 text-xs sm:text-sm inline-flex items-center gap-2">
+          <svg id="iconSyncHeader" class="w-4 h-4 text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+            <path d="M3 3v5h5"/>
+            <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/>
+            <path d="M16 16h5v5"/>
+          </svg>
+          <span>Đồng bộ Sheet</span>
+        </button>
+
+        <button type="button" id="btnNotifyHeader" onclick="triggerNotifyTest()" class="btn-primary px-3.5 py-2 text-xs sm:text-sm hidden sm:inline-flex items-center gap-2">
+          <svg id="iconNotifyHeader" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>
+          </svg>
+          <span>Bắn thông báo Bot ngay</span>
         </button>
       </div>
     </div>
   </header>
 
-  <main class="max-w-7xl mx-auto px-4 mt-6 space-y-6">
-    <!-- Toast -->
-    <div id="toast" class="hidden fixed bottom-5 right-5 z-50 px-4 py-3 rounded-xl bg-blue-600 text-white text-sm font-medium shadow-xl"></div>
+  <main class="app-container px-4 sm:px-6 mt-6 space-y-6">
+    <!-- Toast Notification -->
+    <div id="toast" role="status" aria-live="polite" class="hidden fixed bottom-20 md:bottom-6 right-5 z-50 px-4 py-3 rounded-xl text-white text-sm font-semibold shadow-2xl flex items-center gap-2.5 border border-white/15" style="background: var(--surface-3);"></div>
 
-    <!-- Stats Row -->
-    <div class="grid grid-cols-2 md:grid-cols-5 gap-3" id="statsGrid">
-      <div class="card p-4">
-        <div class="text-xs text-slate-400">Tổng thành viên</div>
-        <div class="text-2xl font-bold text-white mt-1" id="stTotal">0</div>
+    <!-- Banner báo lỗi đồng bộ (ẩn mặc định, hiện khi có lỗi kết nối Sheet) -->
+    <div id="errorBanner" class="hidden card p-4 border-red-500/40 flex flex-wrap items-center justify-between gap-3" style="background: var(--danger-soft);">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-full bg-red-500/20 text-red-400 flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/>
+          </svg>
+        </div>
+        <div>
+          <div class="text-sm font-bold text-red-400">Không thể đồng bộ trực tiếp từ Google Sheet</div>
+          <div id="errorBannerMsg" class="text-xs mt-0.5" style="color: var(--text-secondary);"></div>
+        </div>
       </div>
-      <div class="card p-4 border-emerald-500/40">
-        <div class="text-xs text-emerald-400">Sắp sinh nhật (0–3 ngày)</div>
-        <div class="text-2xl font-bold text-emerald-300 mt-1" id="stUpcoming">0</div>
-      </div>
-      <div class="card p-4 border-amber-500/40">
-        <div class="text-xs text-amber-400">Thiếu Ngày sinh</div>
-        <div class="text-2xl font-bold text-amber-300 mt-1" id="stMissDob">0</div>
-      </div>
-      <div class="card p-4 border-orange-500/40">
-        <div class="text-xs text-orange-400">Thiếu cột Ban</div>
-        <div class="text-2xl font-bold text-orange-300 mt-1" id="stMissDept">0</div>
-      </div>
-      <div class="card p-4 border-sky-500/40">
-        <div class="text-xs text-sky-400">Gợi ý ngày sinh từ Gmail</div>
-        <div class="text-2xl font-bold text-sky-300 mt-1" id="stHints">0</div>
+      <div class="flex items-center gap-2">
+        <button type="button" onclick="switchTab('config')" class="btn-secondary px-3 py-1.5 text-xs">Kiểm tra cấu hình</button>
+        <button type="button" onclick="syncSheet()" class="btn-primary px-3 py-1.5 text-xs">Thử lại</button>
       </div>
     </div>
 
-    <!-- Tabs -->
-    <div class="flex flex-wrap gap-2">
-      <button id="tabBtn-upcoming" onclick="switchTab('upcoming')" class="px-4 py-2 rounded-lg text-sm font-semibold tab-active">
-        🎂 Sắp sinh nhật & Gợi ý Content (T-3, T-2, Hôm nay)
-      </button>
-      <button id="tabBtn-missing" onclick="switchTab('missing')" class="px-4 py-2 rounded-lg text-sm font-semibold tab-inactive">
-        ⚠️ Rà soát thiếu thông tin & Bổ sung nhanh
-      </button>
-      <button id="tabBtn-studio" onclick="switchTab('studio')" class="px-4 py-2 rounded-lg text-sm font-semibold tab-inactive">
-        ✍️ Tạo nhanh Content SGUET
-      </button>
-      <button id="tabBtn-config" onclick="switchTab('config')" class="px-4 py-2 rounded-lg text-sm font-semibold tab-inactive">
-        ⚙️ Cấu hình Google Sheet & Telegram/Webhook Bot
-      </button>
+    <!-- =======================================================================
+         2. 5 THẺ THỐNG KÊ KPI (BẤM ĐỂ LỌC NHANH)
+         ======================================================================= -->
+    <div class="grid grid-cols-2 lg:grid-cols-5 gap-3.5" id="statsGrid">
+      <!-- Tổng thành viên -->
+      <div class="card stat-card p-4" onclick="quickFilterFromStat('all')" title="Xem toàn bộ danh sách thành viên">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-medium" style="color: var(--text-muted);">Tổng thành viên</span>
+          <span class="w-8 h-8 rounded-full flex items-center justify-center" style="background: rgba(79, 124, 255, 0.14); color: #60A5FA;">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+            </svg>
+          </span>
+        </div>
+        <div class="text-2xl sm:text-3xl font-extrabold tabular-nums mt-2" id="stTotal">0</div>
+        <div class="text-[11px] mt-1" style="color: var(--text-muted);">Trong Gia Phả SGUET</div>
+      </div>
+
+      <!-- Sắp sinh nhật (0–3 ngày) -->
+      <div class="card stat-card p-4" style="border-color: rgba(34, 197, 94, 0.3);" onclick="quickFilterFromStat('upcoming')" title="Xem danh sách sắp sinh nhật 0-3 ngày tới">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold text-emerald-400">Sắp sinh nhật (0–3 ngày)</span>
+          <span class="w-8 h-8 rounded-full flex items-center justify-center" style="background: var(--success-soft); color: var(--success);">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/><path d="M8 14h.01"/><path d="M12 14h.01"/><path d="M16 14h.01"/>
+            </svg>
+          </span>
+        </div>
+        <div class="text-2xl sm:text-3xl font-extrabold tabular-nums text-emerald-400 mt-2" id="stUpcoming">0</div>
+        <div class="text-[11px] mt-1" style="color: var(--text-muted);">Cần chuẩn bị bài đăng</div>
+      </div>
+
+      <!-- Thiếu Ngày sinh -->
+      <div class="card stat-card p-4" style="border-color: rgba(245, 158, 11, 0.32);" onclick="quickFilterFromStat('no_dob')" title="Bấm để lọc danh sách thiếu Ngày sinh">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold text-amber-400">Thiếu Ngày sinh</span>
+          <span class="w-8 h-8 rounded-full flex items-center justify-center" style="background: var(--warning-soft); color: var(--warning);">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/>
+            </svg>
+          </span>
+        </div>
+        <div class="text-2xl sm:text-3xl font-extrabold tabular-nums text-amber-400 mt-2" id="stMissDob">0</div>
+        <div class="text-[11px] mt-1 text-amber-400/80 flex items-center gap-1">
+          <span>Bấm để rà soát ngay</span>
+          <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+        </div>
+      </div>
+
+      <!-- Thiếu cột Ban -->
+      <div class="card stat-card p-4" style="border-color: rgba(245, 158, 11, 0.32);" onclick="quickFilterFromStat('no_dept')" title="Bấm để lọc danh sách thiếu cột Ban">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold text-amber-400">Thiếu cột Ban</span>
+          <span class="w-8 h-8 rounded-full flex items-center justify-center" style="background: var(--warning-soft); color: var(--warning);">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 2 2 7l10 5 10-5-10-5Z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/>
+            </svg>
+          </span>
+        </div>
+        <div class="text-2xl sm:text-3xl font-extrabold tabular-nums text-amber-400 mt-2" id="stMissDept">0</div>
+        <div class="text-[11px] mt-1 text-amber-400/80 flex items-center gap-1">
+          <span>Bổ sung Ban chuyên môn</span>
+          <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+        </div>
+      </div>
+
+      <!-- Gợi ý ngày sinh từ Gmail -->
+      <div class="card stat-card p-4 col-span-2 lg:col-span-1" style="border-color: rgba(56, 189, 248, 0.3);" onclick="quickFilterFromStat('email_hint')" title="Bấm để xem gợi ý ngày/năm sinh trích xuất từ Gmail">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold text-sky-400">Gợi ý ngày sinh từ Gmail</span>
+          <span class="w-8 h-8 rounded-full flex items-center justify-center" style="background: var(--info-soft); color: var(--info);">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/>
+            </svg>
+          </span>
+        </div>
+        <div class="text-2xl sm:text-3xl font-extrabold tabular-nums text-sky-400 mt-2" id="stHints">0</div>
+        <div class="text-[11px] mt-1 text-sky-400/80 flex items-center gap-1">
+          <span>Áp dụng gợi ý 1-click</span>
+          <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+        </div>
+      </div>
     </div>
 
-    <!-- TAB 1: UPCOMING BIRTHDAYS & DRAFTS -->
+    <!-- =======================================================================
+         3. THANH ĐIỀU HƯỚNG 4 TAB (SEGMENTED CONTROL, CUỘN NGANG MOBILE)
+         ======================================================================= -->
+    <nav class="tabs-bar" aria-label="Điều hướng phân hệ">
+      <button type="button" id="tabBtn-upcoming" onclick="switchTab('upcoming')" class="tab-btn tab-active">
+        <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M20 21v-8a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8"/><path d="M4 16s.5-1 2-1 2.5 2 4 2 2.5-2 4-2 2.5 2 4 2 2-1 2-1"/><path d="M2 21h20"/><path d="M12 7v4"/><path d="M12 3h.01"/>
+        </svg>
+        <span>Sắp sinh nhật &amp; Gợi ý Content (T-3, T-2, Hôm nay)</span>
+      </button>
+
+      <button type="button" id="tabBtn-missing" onclick="switchTab('missing')" class="tab-btn tab-inactive">
+        <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z"/><path d="M12 8v4"/><path d="M12 16h.01"/>
+        </svg>
+        <span>Rà soát thiếu thông tin &amp; Bổ sung nhanh</span>
+      </button>
+
+      <button type="button" id="tabBtn-studio" onclick="switchTab('studio')" class="tab-btn tab-inactive">
+        <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/>
+        </svg>
+        <span>Tạo nhanh Content SGUET</span>
+      </button>
+
+      <button type="button" id="tabBtn-config" onclick="switchTab('config')" class="tab-btn tab-inactive">
+        <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>
+        </svg>
+        <span>Cấu hình Google Sheet &amp; Telegram/Webhook Bot</span>
+      </button>
+    </nav>
+
+    <!-- =======================================================================
+         4. TAB 1: SẮP SINH NHẬT & GỢI Ý CONTENT FACEBOOK (BỐ CỤC 2 CỘT)
+         ======================================================================= -->
     <section id="tab-upcoming" class="space-y-4">
-      <div class="card p-4 flex flex-wrap items-center justify-between gap-3">
-        <div class="text-sm text-slate-300">
-          Hiển thị thành viên có sinh nhật trong
-          <select id="windowDays" onchange="renderUpcoming()" class="mx-1 py-1 px-2 text-sm">
-            <option value="3">3 ngày tới (chuẩn nhắc bài 2-3 ngày)</option>
-            <option value="7">7 ngày tới</option>
-            <option value="14">14 ngày tới</option>
-            <option value="30">30 ngày tới</option>
-            <option value="366">Tất cả người có ngày sinh</option>
-          </select>
-        </div>
-        <div class="text-xs text-slate-400">Bấm "Sửa/Bổ sung Ban & Link FB" trên từng thẻ để cập nhật bài viết ngay lập tức.</div>
-      </div>
-      <div id="upcomingList" class="space-y-4"></div>
-    </section>
-
-    <!-- TAB 2: MISSING INFO AUDIT -->
-    <section id="tab-missing" class="hidden space-y-4">
-      <div class="card p-4 flex flex-wrap items-center justify-between gap-3">
-        <div class="flex flex-wrap items-center gap-2">
-          <input id="searchMember" oninput="renderMissingTable()" placeholder="Tìm họ tên, thế hệ S4, S11, Gmail..." class="w-64 text-sm" />
-          <select id="missingFilter" onchange="renderMissingTable()" class="text-sm">
-            <option value="all_missing">Tất cả người đang thiếu thông tin</option>
-            <option value="email_hint">💡 Có gợi ý Ngày/Năm sinh từ Gmail</option>
-            <option value="no_dob">Thiếu Ngày sinh</option>
-            <option value="no_dept">Thiếu cột Ban</option>
-            <option value="all">Toàn bộ danh sách</option>
-          </select>
-        </div>
-        <div class="text-xs text-slate-400">Mọi chỉnh sửa tại đây được lưu bền vững, không bị mất khi đồng bộ lại Sheet.</div>
-      </div>
-      <div class="card overflow-x-auto">
-        <table class="w-full text-sm text-left">
-          <thead class="text-xs uppercase bg-slate-900/70 text-slate-400 border-b border-slate-700">
-            <tr>
-              <th class="p-3">Dòng</th>
-              <th class="p-3">Họ và tên</th>
-              <th class="p-3">Ngày sinh (DD/MM/YYYY)</th>
-              <th class="p-3">Thế hệ</th>
-              <th class="p-3">Ban (Truyền thông...)</th>
-              <th class="p-3">Xưng hô</th>
-              <th class="p-3">Link Facebook tag</th>
-              <th class="p-3">Thao tác</th>
-            </tr>
-          </thead>
-          <tbody id="missingTableBody" class="divide-y divide-slate-800"></tbody>
-        </table>
-      </div>
-    </section>
-
-    <!-- TAB 3: INSTANT CONTENT STUDIO -->
-    <section id="tab-studio" class="hidden">
-      <div class="grid md:grid-cols-12 gap-5">
-        <div class="md:col-span-5 card p-5 space-y-3">
-          <h2 class="font-bold text-white text-base">Nhập thông tin thành viên SGUET</h2>
-          <div>
-            <label class="text-xs text-slate-400 block mb-1">Họ và tên đầy đủ</label>
-            <input id="qgName" value="Nguyễn Khắc An" class="w-full text-sm" />
+      <!-- Thanh lọc gọn nằm cùng hàng tiêu đề -->
+      <div class="flex flex-wrap items-center justify-between gap-3 px-1">
+        <div class="flex flex-wrap items-center gap-2.5">
+          <h2 class="text-base font-bold" style="color: var(--text-primary);">Lịch đăng bài chúc mừng</h2>
+          <div class="inline-flex items-center gap-2 text-xs sm:text-sm" style="color: var(--text-secondary);">
+            <span>Hiển thị thành viên có sinh nhật trong</span>
+            <select id="windowDays" onchange="renderUpcoming()" class="py-1.5 px-3 text-xs sm:text-sm font-semibold">
+              <option value="3">3 ngày tới (chuẩn nhắc bài 2–3 ngày)</option>
+              <option value="7">7 ngày tới</option>
+              <option value="14">14 ngày tới</option>
+              <option value="30">30 ngày tới</option>
+              <option value="366">Tất cả người có ngày sinh</option>
+            </select>
           </div>
+        </div>
+
+        <!-- Chip hướng dẫn gọn với tooltip -->
+        <div class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs border" style="background: var(--surface); border-color: var(--border); color: var(--text-muted);" title="Mở mục 'Sửa/Bổ sung Ban & Link FB' ở cột trái mỗi thẻ để điền thông tin còn thiếu và tự động sinh lại bài viết chuẩn SGUET.">
+          <svg class="w-3.5 h-3.5 text-sky-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>
+          </svg>
+          <span>Mẹo: Mở <b>Sửa/Bổ sung Ban &amp; Link FB</b> để cập nhật tag trực tiếp</span>
+        </div>
+      </div>
+
+      <!-- Danh sách thẻ thành viên (Skeleton khi đang tải) -->
+      <div id="upcomingList" class="space-y-5">
+        <div class="card p-6 space-y-4">
+          <div class="flex items-center gap-3">
+            <div class="w-12 h-12 rounded-full skeleton"></div>
+            <div class="space-y-2 flex-1">
+              <div class="h-4 w-48 skeleton"></div>
+              <div class="h-3 w-72 skeleton"></div>
+            </div>
+          </div>
+          <div class="h-36 w-full skeleton"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =======================================================================
+         5. TAB 2: RÀ SOÁT THIẾU THÔNG TIN & BỔ SUNG NHANH
+         ======================================================================= -->
+    <section id="tab-missing" class="hidden space-y-4">
+      <!-- Thanh tiến độ hoàn thiện dữ liệu + Thanh lọc tìm kiếm -->
+      <div class="card p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div class="text-sm font-bold" style="color: var(--text-primary);">Tiến độ hoàn thiện hồ sơ đăng bài Gia Phả SGUET</div>
+            <div class="text-xs mt-0.5" style="color: var(--text-muted);">Mọi chỉnh sửa tại đây được lưu bền vững trên máy chủ, không bị ghi đè khi đồng bộ lại Sheet.</div>
+          </div>
+          <div class="text-sm font-bold tabular-nums" id="auditProgressLabel" style="color: var(--primary);">Đã đầy đủ 0 / 0 thành viên</div>
+        </div>
+        <div class="w-full h-2 rounded-full overflow-hidden" style="background: var(--surface-2);">
+          <div id="auditProgressBar" class="h-full rounded-full transition-all duration-300" style="width: 0%; background: var(--primary-grad);"></div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+          <div class="flex flex-wrap items-center gap-2.5 flex-1">
+            <div class="relative flex-1 min-w-[230px] max-w-sm">
+              <svg class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" style="color: var(--text-muted);" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+              </svg>
+              <input id="searchMember" oninput="renderMissingTable()" placeholder="Tìm họ tên, thế hệ S4, S11, Gmail..." class="w-full pl-9 text-sm" />
+            </div>
+            <select id="missingFilter" onchange="renderMissingTable()" class="text-sm font-medium">
+              <option value="all_missing">Tất cả người đang thiếu thông tin</option>
+              <option value="email_hint">Có gợi ý Ngày/Năm sinh từ Gmail</option>
+              <option value="no_dob">Thiếu Ngày sinh</option>
+              <option value="no_dept">Thiếu cột Ban</option>
+              <option value="all">Toàn bộ danh sách</option>
+            </select>
+          </div>
+          <div id="missingCountBadge" class="text-xs font-semibold px-3 py-1.5 rounded-lg" style="background: var(--surface-2); color: var(--text-secondary);">
+            0 kết quả
+          </div>
+        </div>
+      </div>
+
+      <!-- Bảng sửa inline -->
+      <div class="card overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead class="text-[11px] font-bold uppercase tracking-wider border-b" style="background: var(--surface-2); color: var(--text-muted); border-color: var(--border);">
+              <tr>
+                <th class="py-3.5 px-4">Dòng</th>
+                <th class="py-3.5 px-4">Thành viên &amp; Gợi ý</th>
+                <th class="py-3.5 px-3">Ngày sinh (DD/MM/YYYY)</th>
+                <th class="py-3.5 px-3">Thế hệ</th>
+                <th class="py-3.5 px-3">Ban chuyên môn</th>
+                <th class="py-3.5 px-3">Xưng hô</th>
+                <th class="py-3.5 px-3">Link Facebook tag</th>
+                <th class="py-3.5 px-4 text-right">Thao tác</th>
+              </tr>
+            </thead>
+            <tbody id="missingTableBody" class="divide-y" style="border-color: var(--border);"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- =======================================================================
+         6. TAB 3: TẠO NHANH CONTENT SGUET (FORM TRÁI + LIVE FB PREVIEW PHẢI)
+         ======================================================================= -->
+    <section id="tab-studio" class="hidden">
+      <div class="grid lg:grid-cols-12 gap-5 items-start">
+        <!-- Cột trái: Form nhập nhanh -->
+        <div class="lg:col-span-5 card p-5 sm:p-6 space-y-4">
+          <div class="flex items-center gap-2.5">
+            <span class="w-8 h-8 rounded-lg flex items-center justify-center text-white" style="background: var(--primary-grad);">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>
+              </svg>
+            </span>
+            <div>
+              <h2 class="font-bold text-base" style="color: var(--text-primary);">Nhập thông tin thành viên SGUET</h2>
+              <p class="text-xs" style="color: var(--text-muted);">Xem trước bài viết cập nhật tức thì khi gõ</p>
+            </div>
+          </div>
+
+          <div>
+            <label for="qgName" class="text-xs font-semibold block mb-1.5" style="color: var(--text-secondary);">Họ và tên đầy đủ</label>
+            <input id="qgName" oninput="scheduleQuickGenLive()" value="Nguyễn Khắc An" class="w-full" />
+          </div>
+
           <div class="grid grid-cols-2 gap-3">
             <div>
-              <label class="text-xs text-slate-400 block mb-1">Thế hệ (S0..S13)</label>
-              <input id="qgGen" value="S11" class="w-full text-sm" />
+              <label for="qgGen" class="text-xs font-semibold block mb-1.5" style="color: var(--text-secondary);">Thế hệ (S0..S13)</label>
+              <input id="qgGen" oninput="scheduleQuickGenLive()" value="S11" class="w-full" />
             </div>
             <div>
-              <label class="text-xs text-slate-400 block mb-1">Xưng hô</label>
-              <select id="qgPronoun" class="w-full text-sm">
+              <label for="qgPronoun" class="text-xs font-semibold block mb-1.5" style="color: var(--text-secondary);">Xưng hô</label>
+              <select id="qgPronoun" onchange="runQuickGen()" class="w-full">
                 <option value="">Tự động nhận diện (Anh/Chị)</option>
                 <option value="anh">Anh (Chàng trai)</option>
                 <option value="chị">Chị (Cô gái)</option>
@@ -156,116 +737,548 @@
               </select>
             </div>
           </div>
+
           <div>
-            <label class="text-xs text-slate-400 block mb-1">Ban chuyên môn (để trống sẽ tự dùng fallback SGUET)</label>
-            <input id="qgDept" value="Truyền thông" placeholder="VD: Truyền thông / Sự kiện / Đối ngoại / Nhân sự / Hậu cần" class="w-full text-sm" />
+            <label for="qgDept" class="text-xs font-semibold block mb-1.5" style="color: var(--text-secondary);">Ban chuyên môn <span class="font-normal" style="color: var(--text-muted);">(trống = fallback SGUET)</span></label>
+            <input id="qgDept" oninput="scheduleQuickGenLive()" value="Truyền thông" placeholder="VD: Truyền thông / Sự kiện / Đối ngoại / Nhân sự / Hậu cần" class="w-full" />
           </div>
+
           <div>
-            <label class="text-xs text-slate-400 block mb-1">Link Facebook (để gắn tag Markdown)</label>
-            <input id="qgFb" value="https://www.facebook.com/groups/3811021055857781/user/100014239770496/" class="w-full text-sm" />
+            <label for="qgFb" class="text-xs font-semibold block mb-1.5" style="color: var(--text-secondary);">Link Facebook (để gắn tag tên màu xanh)</label>
+            <input id="qgFb" oninput="scheduleQuickGenLive()" value="https://www.facebook.com/groups/3811021055857781/user/100014239770496/" class="w-full" />
           </div>
-          <button onclick="runQuickGen()" class="w-full py-2.5 rounded-lg bg-blue-600 hover:bg-blue-500 font-semibold text-sm text-white transition">
-            ✨ Tạo 3 mẫu Content chúc sinh nhật
+
+          <button type="button" onclick="runQuickGen()" class="btn-primary w-full py-2.5 text-sm inline-flex items-center justify-center gap-2">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/>
+            </svg>
+            <span>Tạo 3 mẫu Content chúc sinh nhật</span>
           </button>
         </div>
 
-        <div class="md:col-span-7 card p-5 space-y-3">
-          <div class="flex items-center justify-between">
-            <h2 class="font-bold text-white text-base">Kết quả bài đăng gợi ý</h2>
-            <select id="qgStyle" onchange="updateQuickGenDisplay()" class="text-xs py-1 px-2">
-              <option value="standard">Mẫu 1: Chuẩn gốc SGUET (100% khớp mẫu)</option>
-              <option value="warm">Mẫu 2: Ấm áp & Kỷ niệm</option>
-              <option value="energetic">Mẫu 3: Năng động & Bùng nổ</option>
-            </select>
+        <!-- Cột phải: Live Facebook Post Preview + Chế độ chỉnh sửa -->
+        <div class="lg:col-span-7 card p-5 sm:p-6 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="font-bold text-base" style="color: var(--text-primary);">Xem trước bài đăng Fanpage SGUET</h2>
+              <p class="text-xs" style="color: var(--text-muted);">Hiển thị đúng định dạng chữ và tag thành viên trên Facebook</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <select id="qgStyle" onchange="updateQuickGenDisplay()" class="text-xs py-1.5 px-2.5 font-semibold">
+                <option value="standard">Mẫu 1: Chuẩn gốc SGUET (100% khớp mẫu)</option>
+                <option value="warm">Mẫu 2: Ấm áp &amp; Kỷ niệm</option>
+                <option value="energetic">Mẫu 3: Năng động &amp; Bùng nổ</option>
+              </select>
+              <button type="button" id="qgToggleEditBtn" onclick="toggleStudioEditMode()" class="btn-secondary px-3 py-1.5 text-xs inline-flex items-center gap-1.5">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>
+                </svg>
+                <span id="qgToggleEditLabel">Chỉnh sửa chữ</span>
+              </button>
+            </div>
           </div>
-          <textarea id="qgOutput" rows="12" class="w-full text-sm leading-relaxed font-mono"></textarea>
-          <button onclick="copyText(document.getElementById('qgOutput').value)" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold text-white">
-            📋 Copy bài đăng
-          </button>
+
+          <!-- Khung mô phỏng bài đăng Facebook -->
+          <div class="fb-preview-shell space-y-3">
+            <div class="fb-post-box space-y-3">
+              <div class="flex items-center gap-2.5">
+                <div class="w-10 h-10 rounded-full flex items-center justify-center font-extrabold text-xs text-white shrink-0" style="background: var(--primary-grad);">SG</div>
+                <div>
+                  <div class="text-sm font-bold flex items-center gap-1.5" style="color: var(--text-primary);">
+                    <span>SGUET - CLB Hỗ trợ Sinh viên ĐH Công nghệ</span>
+                    <svg class="w-3.5 h-3.5 text-blue-400" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10 10-4.5 10-10S17.5 2 12 2zm-1.9 14.7L6 12.6l1.5-1.5 2.6 2.6 6.4-6.4 1.5 1.5-7.9 7.9z"/></svg>
+                  </div>
+                  <div class="text-[11px] flex items-center gap-1" style="color: var(--text-muted);">
+                    <span>Vừa xong</span>
+                    <span>·</span>
+                    <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+                    <span>Công khai</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Vùng xem trước định dạng bài Facebook -->
+              <div id="qgFbRendered" class="fb-post-body"></div>
+
+              <!-- Textarea gốc #qgOutput (ẩn khi ở chế độ Xem trước, hiện khi bấm Chỉnh sửa) -->
+              <textarea id="qgOutput" oninput="renderStudioFbPreview()" rows="10" class="hidden w-full text-sm leading-relaxed"></textarea>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <span class="text-xs" style="color: var(--text-muted);">Kiểm tra kỹ tên &amp; link tag trước khi đăng Fanpage</span>
+              <button type="button" id="btnCopyStudio" onclick="copyText(document.getElementById('qgOutput').value, this)" class="btn-primary px-5 py-2 text-xs sm:text-sm inline-flex items-center gap-2">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>
+                </svg>
+                <span>Copy bài đăng</span>
+              </button>
+            </div>
+          </div>
         </div>
       </div>
     </section>
 
-    <!-- TAB 4: CONFIGURATION -->
+    <!-- =======================================================================
+         7. TAB 4: CẤU HÌNH GOOGLE SHEET & TELEGRAM / WEBHOOK BOT
+         ======================================================================= -->
     <section id="tab-config" class="hidden">
-      <div class="grid md:grid-cols-2 gap-5">
-        <div class="card p-5 space-y-4">
-          <h2 class="font-bold text-white text-base">1. Nguồn dữ liệu Gia Phả SGUET</h2>
-          <div>
-            <label class="text-xs text-slate-400 block mb-1">Link Google Sheet (chế độ Bất kỳ ai có liên kết đều có thể xem)</label>
-            <input id="cfgSheetUrl" placeholder="https://docs.google.com/spreadsheets/d/.../edit#gid=0" class="w-full text-sm" />
+      <div class="grid lg:grid-cols-2 gap-5 items-start">
+        <!-- Card 1: Nguồn dữ liệu Gia Phả SGUET -->
+        <div class="card p-5 sm:p-6 space-y-5">
+          <div class="flex items-start justify-between gap-3">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-xl flex items-center justify-center" style="background: var(--success-soft); color: var(--success);">
+                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><line x1="8" x2="16" y1="13" y2="13"/><line x1="8" x2="16" y1="17" y2="17"/>
+                </svg>
+              </div>
+              <div>
+                <h2 class="font-bold text-base" style="color: var(--text-primary);">1. Nguồn dữ liệu Gia Phả SGUET</h2>
+                <p class="text-xs" style="color: var(--text-muted);">Kết nối trực tiếp Google Sheet hoặc tải file xuất (.xlsx, .csv)</p>
+              </div>
+            </div>
+            <span id="sheetConnBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold" style="background: var(--surface-2); color: var(--text-secondary);">
+              <span id="sheetConnDot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+              <span id="sheetConnLabel">Dữ liệu mẫu</span>
+            </span>
           </div>
-          <div class="p-3 rounded-lg bg-slate-900/70 border border-slate-800 space-y-2">
-            <div class="text-xs text-slate-300 font-semibold">Hoặc tải trực tiếp file Excel (.xlsx) / .csv từ Google Sheet (nếu file bị khoá Chỉ xem nội bộ):</div>
-            <input type="file" id="sheetFileInput" accept=".xlsx,.xlsm,.csv" class="w-full text-xs" />
-            <button onclick="uploadSheetFile()" class="px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-xs font-semibold text-white">
-              📤 Tải file lên & Phân tích ngay
-            </button>
+
+          <div class="space-y-1.5">
+            <label for="cfgSheetUrl" class="text-xs font-semibold block" style="color: var(--text-secondary);">
+              Link Google Sheet <span class="font-normal" style="color: var(--text-muted);">(quyền: Bất kỳ ai có liên kết đều có thể xem)</span>
+            </label>
+            <div class="flex gap-2">
+              <input id="cfgSheetUrl" placeholder="https://docs.google.com/spreadsheets/d/.../edit#gid=0" class="w-full" />
+              <button type="button" id="btnTestSheet" onclick="testConnectionStatus()" class="btn-secondary px-3.5 py-2 text-xs font-semibold whitespace-nowrap inline-flex items-center gap-1.5">
+                <svg class="w-3.5 h-3.5 text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>
+                </svg>
+                <span>Kiểm tra kết nối</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="p-4 rounded-xl border border-dashed space-y-3" style="background: var(--surface-2); border-color: var(--border-strong);">
+            <div class="flex items-start gap-2.5">
+              <svg class="w-4 h-4 text-sky-400 mt-0.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/>
+              </svg>
+              <div class="text-xs" style="color: var(--text-secondary);">
+                <div class="font-semibold" style="color: var(--text-primary);">Tải trực tiếp file Excel (.xlsx) / .csv từ máy</div>
+                <div class="mt-0.5" style="color: var(--text-muted);">Dùng khi Google Sheet CLB bị khóa quyền chia sẻ công khai ("Chỉ xem" nội bộ).</div>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <input type="file" id="sheetFileInput" accept=".xlsx,.xlsm,.csv" class="text-xs file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-600 file:text-white hover:file:bg-blue-500 cursor-pointer" />
+              <button type="button" onclick="uploadSheetFile()" class="btn-secondary px-3.5 py-1.5 text-xs font-semibold inline-flex items-center gap-1.5">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
+                <span>Tải file lên &amp; Phân tích ngay</span>
+              </button>
+            </div>
           </div>
         </div>
 
-        <div class="card p-5 space-y-4">
-          <h2 class="font-bold text-white text-base">2. Cấu hình Bot Thông Báo Tự Động (Trước 2–3 ngày)</h2>
-          <div>
-            <label class="text-xs text-slate-400 block mb-1">Telegram Bot Token (tạo từ @BotFather)</label>
-            <input id="cfgTgToken" type="password" placeholder="VD: 8238191430:AAE6r6Psg..." class="w-full text-sm" />
-            <p class="text-[11px] text-slate-400 mt-1" id="tgStatusHint"></p>
+        <!-- Card 2: Cấu hình Telegram Bot & Webhook tự động -->
+        <div class="card p-5 sm:p-6 space-y-4">
+          <div class="flex items-start justify-between gap-3">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-xl flex items-center justify-center text-white" style="background: var(--primary-grad);">
+                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>
+                </svg>
+              </div>
+              <div>
+                <h2 class="font-bold text-base" style="color: var(--text-primary);">2. Bot Thông Báo Tự Động (Trước 2–3 ngày)</h2>
+                <p class="text-xs" style="color: var(--text-muted);">Tự động gửi cảnh báo &amp; nháp bài chúc về Telegram / Discord</p>
+              </div>
+            </div>
+            <span id="botConnBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold" style="background: var(--surface-2); color: var(--text-secondary);">
+              <span id="botConnDot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+              <span id="botConnLabel">Chưa gắn Bot</span>
+            </span>
           </div>
+
+          <!-- Telegram Bot Token với nút con mắt ẩn/hiện -->
           <div>
-            <label class="text-xs text-slate-400 block mb-1">Telegram Chat ID nhận thông báo (gõ /start vào bot là tự điền!)</label>
-            <input id="cfgTgChats" placeholder="VD: -100123456789, 543219876" class="w-full text-sm" />
+            <label for="cfgTgToken" class="text-xs font-semibold block mb-1.5" style="color: var(--text-secondary);">Telegram Bot Token (tạo từ @BotFather)</label>
+            <div class="relative">
+              <input id="cfgTgToken" type="password" placeholder="VD: 8238191430:AAE6r6Psg..." class="w-full pr-10" />
+              <button type="button" onclick="toggleTokenVisibility()" aria-label="Ẩn hoặc hiện Telegram Bot Token" title="Ẩn/Hiện Token" class="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded hover:bg-white/10" style="color: var(--text-muted);">
+                <svg id="eyeIconOpen" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>
+                </svg>
+                <svg id="eyeIconOff" class="w-4 h-4 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" x2="22" y1="2" y2="22"/>
+                </svg>
+              </button>
+            </div>
+            <p class="text-[11px] mt-1.5" style="color: var(--text-muted);" id="tgStatusHint"></p>
           </div>
+
           <div>
-            <label class="text-xs text-slate-400 block mb-1">Discord / Slack / Zalo / n8n Webhook URL (tuỳ chọn)</label>
-            <input id="cfgWebhook" placeholder="https://discord.com/api/webhooks/..." class="w-full text-sm" />
+            <label for="cfgTgChats" class="text-xs font-semibold block mb-1.5" style="color: var(--text-secondary);">Telegram Chat ID nhận thông báo <span class="font-normal" style="color: var(--text-muted);">(gõ /start vào bot là tự điền)</span></label>
+            <input id="cfgTgChats" placeholder="VD: -100123456789, 543219876" class="w-full" />
           </div>
+
+          <div>
+            <label for="cfgWebhook" class="text-xs font-semibold block mb-1.5" style="color: var(--text-secondary);">Discord / Slack / Zalo / n8n Webhook URL (tuỳ chọn)</label>
+            <input id="cfgWebhook" placeholder="https://discord.com/api/webhooks/..." class="w-full" />
+          </div>
+
           <div class="grid grid-cols-2 gap-3">
             <div>
-              <label class="text-xs text-slate-400 block mb-1">Các mốc ngày nhắc trước</label>
-              <input id="cfgAdvanceDays" placeholder="3,2,0" class="w-full text-sm" />
-              <span class="text-[11px] text-slate-500">3,2,0 = nhắc trước 3 ngày, 2 ngày & đúng ngày SN</span>
+              <label for="cfgAdvanceDays" class="text-xs font-semibold block mb-1.5" style="color: var(--text-secondary);">Các mốc ngày nhắc trước</label>
+              <input id="cfgAdvanceDays" placeholder="3,2,0" class="w-full tabular-nums" />
+              <span class="text-[11px] block mt-1" style="color: var(--text-muted);">3,2,0 = trước 3 ngày, 2 ngày &amp; hôm nay</span>
             </div>
             <div>
-              <label class="text-xs text-slate-400 block mb-1">Giờ báo hằng ngày (GMT+7)</label>
-              <input id="cfgNotifyTime" placeholder="08:00" class="w-full text-sm" />
-              <span class="text-[11px] text-slate-500">Cron API: <code>/api/cron/run</code></span>
+              <label for="cfgNotifyTime" class="text-xs font-semibold block mb-1.5" style="color: var(--text-secondary);">Giờ báo hằng ngày (GMT+7)</label>
+              <input id="cfgNotifyTime" placeholder="08:00" class="w-full tabular-nums" />
+              <span class="text-[11px] block mt-1" style="color: var(--text-muted);">Cron wake: <code>/api/cron/run</code></span>
             </div>
           </div>
-          <button onclick="saveConfig()" class="w-full py-2.5 rounded-lg bg-blue-600 hover:bg-blue-500 font-semibold text-sm text-white transition">
-            💾 Lưu cấu hình & Kích hoạt Bot
-          </button>
+
+          <div class="pt-1 flex flex-wrap gap-2.5">
+            <button type="button" id="btnSaveConfig" onclick="saveConfig()" class="btn-primary flex-1 py-2.5 px-4 text-sm inline-flex items-center justify-center gap-2">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/>
+              </svg>
+              <span>Lưu cấu hình &amp; Kích hoạt Bot</span>
+            </button>
+          </div>
         </div>
       </div>
     </section>
   </main>
 
+  <!-- Sticky Bottom Action Bar cho Mobile (< 768px) -->
+  <div class="md:hidden fixed bottom-0 inset-x-0 z-30 glass-header px-4 py-2.5 flex items-center gap-2.5">
+    <button type="button" onclick="syncSheet()" class="btn-secondary flex-1 py-2.5 text-xs font-semibold inline-flex items-center justify-center gap-1.5">
+      <svg class="w-3.5 h-3.5 text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+      <span>Đồng bộ</span>
+    </button>
+    <button type="button" onclick="triggerNotifyTest()" class="btn-primary flex-[1.4] py-2.5 text-xs font-semibold inline-flex items-center justify-center gap-1.5">
+      <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>
+      <span>Bắn thông báo Bot ngay</span>
+    </button>
+  </div>
+
+  <!-- =========================================================================
+       8. JAVASCRIPT LOGIC (GIỮ NGUYÊN CONTRACT API + BỔ SUNG VI TƯƠNG TÁC & MOCK)
+       ========================================================================= -->
   <script>
     let APP_STATE = null;
     let QUICK_DRAFTS = null;
+    let IS_STANDALONE_PREVIEW = false;
+    let QUICK_GEN_TIMER = null;
+    const CARD_EDIT_MODE = {};
 
-    function showToast(msg) {
-      const el = document.getElementById('toast');
-      el.textContent = msg;
-      el.classList.remove('hidden');
-      setTimeout(() => el.classList.add('hidden'), 3200);
+    /* -------------------------------------------------------------------------
+       Bộ tạo nội dung bài đăng phía Client (dùng cho chế độ xem trước độc lập
+       file:// và live preview tức thì khi người dùng đang gõ ở Tab 3)
+       ------------------------------------------------------------------------- */
+    function buildClientDrafts(member, clubName = 'SGUET') {
+      const fullName = (member.full_name || '').trim() || 'Thành viên SGUET';
+      const parts = fullName.split(/\s+/).filter(Boolean);
+      const firstName = (member.first_name || parts[parts.length - 1] || 'bạn').trim();
+      const pronoun = (member.pronoun || 'anh').trim().toLowerCase();
+      const pronounUpper = pronoun.toUpperCase();
+      const nounUpper = pronoun === 'chị' ? 'CÔ GÁI' : (pronoun === 'anh' ? 'CHÀNG TRAI' : 'THÀNH VIÊN');
+      const gen = (member.gen || '').trim();
+      const dept = (member.dept || '').trim();
+      const fbLink = (member.fb_link || '').trim();
+      const tagMd = fbLink ? `[${firstName}](${fbLink})` : firstName;
+
+      const houseUpper = dept ? `NHÀ ${dept.toUpperCase()}` : `ĐẠI GIA ĐÌNH ${clubName.toUpperCase()}`;
+      const badgeLine = dept ? (gen ? `${gen} ${dept}` : dept) : (gen ? `${gen} ${clubName}` : clubName);
+      const housePhrase = dept ? `nhà ${dept}` : `đại gia đình ${clubName}`;
+
+      return {
+        standard:
+          `THÊM MỘT TUỔI MỚI, THÊM MỘT NĂM RỰC RỠ CỦA ${nounUpper} ${houseUpper}!!!\n` +
+          `Hôm nay, hãy cùng ${clubName} gửi những lời chúc tốt đẹp nhất đến ${pronoun} ${tagMd} – ${badgeLine} nhé!\n` +
+          `Là một trong những gương mặt của ${housePhrase}, ${pronoun} ${firstName} đã cùng ${clubName} lưu giữ thêm thật nhiều khoảnh khắc và kỷ niệm đáng nhớ. Nhân ngày đặc biệt này, mong rằng ${pronoun} sẽ luôn giữ được sự nhiệt huyết, tinh thần tích cực và tiếp tục có thêm nhiều trải nghiệm thú vị trên chặng đường phía trước!\n` +
+          `${clubName} chúc ${pronoun} tuổi mới thật nhiều sức khỏe, niềm vui, học tập và công việc đều thuận lợi. Mong mọi dự định của ${pronoun} đều suôn sẻ, những điều tốt đẹp sẽ luôn tìm đến và mỗi ngày đều có thêm thật nhiều lý do để vui vẻ!\n` +
+          `HAPPY BIRTHDAY ${pronounUpper} ${fullName.toUpperCase()}!`,
+        warm:
+          `CHÚC MỪNG SINH NHẬT ${nounUpper} ${houseUpper} – ${fullName.toUpperCase()}!!!\n` +
+          `Hôm nay là một ngày thật đặc biệt! Hãy cùng đại gia đình ${clubName} gửi ngàn lời chúc yêu thương nhất tới ${pronoun} ${tagMd} – ${badgeLine} nhé!\n` +
+          `Cảm ơn ${pronoun} ${firstName} vì đã luôn là một mảnh ghép tuyệt vời của ${housePhrase}, cùng ${clubName} viết nên biết bao kỷ niệm thanh xuân rực rỡ. Bước sang tuổi mới, chúc ${pronoun} luôn tràn đầy năng lượng, giữ vững ngọn lửa đam mê và gặt hái thật nhiều thành công mới trên con đường mình đã chọn!\n` +
+          `Chúc ${pronoun} tuổi mới bình an, hạnh phúc, vạn sự hanh thông và luôn mỉm cười thật tươi mỗi ngày!\n` +
+          `HAPPY BIRTHDAY ${pronounUpper} ${fullName.toUpperCase()}!`,
+        energetic:
+          `LOA LOA LOA! LÊN NHẠC MỪNG TUỔI MỚI ${nounUpper} ${houseUpper} THÔI NÀO!!!\n` +
+          `Cả nhà ơi, hôm nay chính là ngày sinh nhật của ${pronoun} ${tagMd} – ${badgeLine} đó!\n` +
+          `Nhắc đến ${housePhrase} là không thể quên sự nhiệt huyết và nguồn năng lượng tích cực của ${pronoun} ${firstName}. Sang tuổi mới, ${clubName} chúc ${pronoun} luôn bùng nổ, chân cứng đá mềm, mọi deadline hay thử thách đều vượt qua nhẹ tênh!\n` +
+          `Chúc ${pronoun} một ngày sinh nhật ngập tràn quà, hoa, lời chúc và một tuổi mới rực rỡ hơn bao giờ hết!\n` +
+          `HAPPY BIRTHDAY ${pronounUpper} ${fullName.toUpperCase()}!`
+      };
     }
 
-    function copyText(txt) {
-      navigator.clipboard.writeText(txt);
-      showToast('✅ Đã copy content vào clipboard!');
+    /* -------------------------------------------------------------------------
+       Dữ liệu mẫu 6 thành viên SGUET (1 hôm nay sinh nhật, 2 người còn 2 ngày,
+       1 người còn 3 ngày, 2 người thiếu ngày sinh có gợi ý từ Gmail)
+       Tự động kích hoạt khi mở trực tiếp file HTML mà không có backend.
+       ------------------------------------------------------------------------- */
+    function createFallbackMockState() {
+      const now = new Date();
+      const fmtDate = (offsetDays, year) => {
+        const d = new Date(now);
+        d.setDate(d.getDate() + offsetDays);
+        const dd = String(d.getDate()).padStart(2, '0');
+        const mm = String(d.getMonth() + 1).padStart(2, '0');
+        return `${dd}/${mm}/${year}`;
+      };
+
+      const rawMembers = [
+        {
+          member_key: 'm_trang_s3', sheet_row: 99, full_name: 'Lê Quỳnh Trang', first_name: 'Trang',
+          dob_display: fmtDate(0, 1995), days_until: 0, gen: 'S3', dept: 'Đối ngoại', pronoun: 'chị',
+          fb_link: '', email: 'quynhtrang.sguet@gmail.com', email_dob_hint: '',
+          class_name: 'K59N', faculty: 'KHOA CÔNG NGHỆ THÔNG TIN',
+          missing_fields: ['Link Facebook']
+        },
+        {
+          member_key: 'm_dao_s4', sheet_row: 114, full_name: 'Nguyễn Văn Đạo', first_name: 'Đạo',
+          dob_display: fmtDate(2, 1996), days_until: 2, gen: 'S4', dept: '', pronoun: 'anh',
+          fb_link: '', email: 'hoangdaok59uet@gmail.com', email_dob_hint: '',
+          class_name: 'K59H', faculty: 'KHOA CƠ HỌC KỸ THUẬT & TỰ ĐỘNG HOÁ',
+          missing_fields: ['Ban', 'Link Facebook']
+        },
+        {
+          member_key: 'm_quan_s11', sheet_row: 245, full_name: 'Trần Minh Quân', first_name: 'Quân',
+          dob_display: fmtDate(2, 2003), days_until: 2, gen: 'S11', dept: 'Sự kiện', pronoun: 'anh',
+          fb_link: 'https://www.facebook.com/groups/3811021055857781/user/100028491029384/',
+          email: 'minhquan.uet@gmail.com', email_dob_hint: '',
+          class_name: 'K66CB', faculty: 'KHOA CÔNG NGHỆ THÔNG TIN',
+          missing_fields: []
+        },
+        {
+          member_key: 'm_an_s11', sheet_row: 252, full_name: 'Nguyễn Khắc An', first_name: 'An',
+          dob_display: fmtDate(3, 2003), days_until: 3, gen: 'S11', dept: 'Truyền thông', pronoun: 'anh',
+          fb_link: 'https://www.facebook.com/groups/3811021055857781/user/100014239770496/',
+          email: 'khacan.sguet@gmail.com', email_dob_hint: '',
+          class_name: 'K66CA', faculty: 'KHOA CÔNG NGHỆ THÔNG TIN',
+          missing_fields: []
+        },
+        {
+          member_key: 'm_hoaitrang_s0', sheet_row: 5, full_name: 'Phạm Thị Hoài Trang', first_name: 'Trang',
+          dob_display: '', days_until: null, gen: 'S0', dept: '', pronoun: 'chị',
+          fb_link: '', email: 'trangpham2808@gmail.com', email_dob_hint: '28/08',
+          class_name: 'K56V', faculty: 'KHOA VẬT LÝ KỸ THUẬT & CÔNG NGHỆ NANO',
+          missing_fields: ['Ngày sinh', 'Ban', 'Link Facebook']
+        },
+        {
+          member_key: 'm_huan_s4', sheet_row: 108, full_name: 'Phan Đức Huân', first_name: 'Huân',
+          dob_display: '', days_until: null, gen: 'S4', dept: 'Hậu cần - Kỹ thuật', pronoun: 'anh',
+          fb_link: '', email: 'phanduchuan2706@gmail.com', email_dob_hint: '27/06',
+          class_name: 'K60ĐA', faculty: 'KHOA ĐIỆN TỬ VIỄN THÔNG',
+          missing_fields: ['Ngày sinh', 'Link Facebook']
+        }
+      ];
+
+      rawMembers.forEach(m => { m.drafts = buildClientDrafts(m); });
+      return {
+        config: {
+          google_sheet_url: '',
+          telegram_bot_token_masked: '',
+          telegram_chat_ids: '',
+          webhook_url: '',
+          advance_days: '3,2,0',
+          notify_time: '08:00'
+        },
+        has_telegram_token: false,
+        bot_username: '',
+        dataset: {
+          source: 'demo_sample',
+          last_sync_at: now.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) + ' hôm nay',
+          last_sync_error: null,
+          members: rawMembers,
+          summary: {
+            total: rawMembers.length,
+            with_dob: 4,
+            missing_dob: 2,
+            missing_dept: 2,
+            missing_fb: 4,
+            email_hints_found: 2,
+            today_count: 1,
+            upcoming_3d: 4,
+            upcoming_7d: 4
+          }
+        }
+      };
+    }
+
+    function recomputeMockSummary() {
+      if (!APP_STATE?.dataset?.members) return;
+      const ms = APP_STATE.dataset.members;
+      ms.forEach(m => {
+        const miss = [];
+        if (!m.dob_display) miss.push('Ngày sinh');
+        if (!m.dept) miss.push('Ban');
+        if (!m.gen) miss.push('Thế hệ');
+        if (!m.fb_link) miss.push('Link Facebook');
+        m.missing_fields = miss;
+        m.drafts = buildClientDrafts(m);
+      });
+      APP_STATE.dataset.summary = {
+        total: ms.length,
+        with_dob: ms.filter(m => Boolean(m.dob_display)).length,
+        missing_dob: ms.filter(m => m.missing_fields.includes('Ngày sinh')).length,
+        missing_dept: ms.filter(m => m.missing_fields.includes('Ban')).length,
+        missing_fb: ms.filter(m => m.missing_fields.includes('Link Facebook')).length,
+        email_hints_found: ms.filter(m => Boolean(m.email_dob_hint) && !m.dob_display).length,
+        today_count: ms.filter(m => m.days_until === 0).length,
+        upcoming_3d: ms.filter(m => m.days_until !== null && m.days_until <= 3).length,
+        upcoming_7d: ms.filter(m => m.days_until !== null && m.days_until <= 7).length
+      };
+    }
+
+    /* -------------------------------------------------------------------------
+       Giao diện Sáng / Tối & Helpers hiển thị
+       ------------------------------------------------------------------------- */
+    function applyTheme(theme) {
+      document.documentElement.setAttribute('data-theme', theme);
+      const isLight = theme === 'light';
+      document.getElementById('themeIconSun').classList.toggle('hidden', !isLight);
+      document.getElementById('themeIconMoon').classList.toggle('hidden', isLight);
+      try { localStorage.setItem('sguet_theme', theme); } catch (_) {}
+    }
+
+    function toggleTheme() {
+      const cur = document.documentElement.getAttribute('data-theme') || 'dark';
+      applyTheme(cur === 'dark' ? 'light' : 'dark');
+    }
+
+    (function initSavedTheme() {
+      try {
+        const saved = localStorage.getItem('sguet_theme');
+        if (saved === 'light' || saved === 'dark') applyTheme(saved);
+      } catch (_) {}
+    })();
+
+    function toggleTokenVisibility() {
+      const inp = document.getElementById('cfgTgToken');
+      const isPwd = inp.type === 'password';
+      inp.type = isPwd ? 'text' : 'password';
+      document.getElementById('eyeIconOpen').classList.toggle('hidden', isPwd);
+      document.getElementById('eyeIconOff').classList.toggle('hidden', !isPwd);
+    }
+
+    let TOAST_TIMER = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      const cleanMsg = String(msg || '').replace(/^[✅⚠️❌🔄🚀📤💾✨📋]+\s*/, '');
+      const isWarn = /lỗi|chưa|hãy|⚠️|❌/i.test(msg);
+      const iconSvg = isWarn
+        ? '<svg class="w-4 h-4 text-amber-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg>'
+        : '<svg class="w-4 h-4 text-emerald-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 6 9 17l-5-5"/></svg>';
+      el.innerHTML = `${iconSvg}<span>${escapeHtml(cleanMsg)}</span>`;
+      el.classList.remove('hidden');
+      clearTimeout(TOAST_TIMER);
+      TOAST_TIMER = setTimeout(() => el.classList.add('hidden'), 3200);
+    }
+
+    function flashCopyButton(btnEl) {
+      if (!btnEl) return;
+      if (!btnEl.dataset.origHtml) btnEl.dataset.origHtml = btnEl.innerHTML;
+      btnEl.classList.add('btn-copied');
+      btnEl.innerHTML = `
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M20 6 9 17l-5-5"/>
+        </svg>
+        <span>Đã copy ✓</span>
+      `;
+      clearTimeout(btnEl._copyTimer);
+      btnEl._copyTimer = setTimeout(() => {
+        btnEl.classList.remove('btn-copied');
+        if (btnEl.dataset.origHtml) btnEl.innerHTML = btnEl.dataset.origHtml;
+      }, 2000);
+    }
+
+    function copyText(txt, btnEl) {
+      navigator.clipboard.writeText(txt || '');
+      flashCopyButton(btnEl);
+      showToast('Đã copy nội dung bài đăng vào clipboard');
     }
 
     function switchTab(tab) {
       ['upcoming', 'missing', 'studio', 'config'].forEach(t => {
         document.getElementById('tab-' + t).classList.toggle('hidden', t !== tab);
         const btn = document.getElementById('tabBtn-' + t);
-        btn.className = 'px-4 py-2 rounded-lg text-sm font-semibold ' + (t === tab ? 'tab-active' : 'tab-inactive');
+        btn.className = 'tab-btn ' + (t === tab ? 'tab-active' : 'tab-inactive');
       });
     }
 
+    function quickFilterFromStat(target) {
+      if (target === 'upcoming') {
+        document.getElementById('windowDays').value = '3';
+        switchTab('upcoming');
+        renderUpcoming();
+        return;
+      }
+      document.getElementById('missingFilter').value = target;
+      switchTab('missing');
+      renderMissingTable();
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+    }
+
+    /* Chuyển Markdown tag [Tên](https://facebook.com/...) sang link tag xanh giống Facebook */
+    function formatFacebookPreviewHtml(rawText) {
+      const escaped = escapeHtml(rawText || '');
+      return escaped.replace(
+        /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,
+        '<a href="$2" target="_blank" rel="noopener noreferrer" class="fb-mention-tag" title="Tag Facebook: $2">$1</a>'
+      );
+    }
+
+    function getAvatarInitials(fullName) {
+      const parts = String(fullName || '').trim().split(/\s+/).filter(Boolean);
+      if (!parts.length) return 'SG';
+      if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+      return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+    }
+
+    function getAvatarGradient(seedStr) {
+      const palettes = [
+        'linear-gradient(135deg, #4F7CFF, #7C5CFF)',
+        'linear-gradient(135deg, #EC4899, #F97316)',
+        'linear-gradient(135deg, #06B6D4, #3B82F6)',
+        'linear-gradient(135deg, #10B981, #059669)',
+        'linear-gradient(135deg, #8B5CF6, #EC4899)'
+      ];
+      let h = 0;
+      const s = String(seedStr || '');
+      for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+      return palettes[h % palettes.length];
+    }
+
+    function getDeptBadgeStyle(dept) {
+      const d = String(dept || '').toLowerCase();
+      if (!d) return 'background: var(--warning-soft); color: #FBBF24; border: 1px dashed rgba(245,158,11,0.45);';
+      if (d.includes('truyền thông')) return 'background: rgba(79,124,255,0.15); color: #60A5FA; border: 1px solid rgba(79,124,255,0.3);';
+      if (d.includes('đối ngoại')) return 'background: rgba(168,85,247,0.15); color: #C084FC; border: 1px solid rgba(168,85,247,0.3);';
+      if (d.includes('sự kiện')) return 'background: rgba(236,72,153,0.15); color: #F472B6; border: 1px solid rgba(236,72,153,0.3);';
+      if (d.includes('nhân sự')) return 'background: rgba(34,197,94,0.15); color: #4ADE80; border: 1px solid rgba(34,197,94,0.3);';
+      return 'background: rgba(56,189,248,0.15); color: #38BDF8; border: 1px solid rgba(56,189,248,0.3);';
+    }
+
+    /* -------------------------------------------------------------------------
+       Tải trạng thái từ API Backend (tự động fallback sang mẫu nếu chạy offline)
+       ------------------------------------------------------------------------- */
     async function loadState() {
-      const res = await fetch('/api/state');
-      APP_STATE = await res.json();
+      try {
+        const res = await fetch('/api/state');
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        APP_STATE = await res.json();
+        IS_STANDALONE_PREVIEW = false;
+      } catch (_) {
+        IS_STANDALONE_PREVIEW = true;
+        APP_STATE = createFallbackMockState();
+      }
       renderAll();
     }
 
@@ -280,31 +1293,62 @@
       document.getElementById('stMissDept').textContent = s.missing_dept;
       document.getElementById('stHints').textContent = s.email_hints_found;
 
-      let statusParts = [`Nguồn: ${ds.source === 'demo_sample' ? 'Dữ liệu mẫu SGUET (Hãy dán link Google Sheet ở mục Cấu hình)' : ds.source}`];
+      // Cập nhật dòng trạng thái đồng bộ trên Header
+      const isDemo = ds.source === 'demo_sample';
+      const srcName = isDemo
+        ? (IS_STANDALONE_PREVIEW ? 'Chế độ xem trước mẫu (6 thành viên)' : 'Dữ liệu mẫu SGUET — Hãy kết nối Google Sheet ở mục Cấu hình')
+        : `Đã đồng bộ từ ${ds.source}`;
+      const statusParts = [srcName];
       if (ds.last_sync_at) statusParts.push(`Cập nhật: ${ds.last_sync_at}`);
-      if (APP_STATE.bot_username) statusParts.push(`Telegram Bot: @${APP_STATE.bot_username} (Online)`);
-      if (ds.last_sync_error) statusParts.push(`⚠️ Lỗi Sheet: ${ds.last_sync_error}`);
-      document.getElementById('syncStatusText').textContent = statusParts.join('  •  ');
+      if (APP_STATE.bot_username) statusParts.push(`Telegram: @${APP_STATE.bot_username}`);
+      document.getElementById('syncStatusText').textContent = statusParts.join('  ·  ');
 
+      const headerDot = document.getElementById('headerSyncDot');
+      headerDot.className = 'w-2 h-2 rounded-full shrink-0 ' + (
+        ds.last_sync_error ? 'bg-red-500' : (isDemo ? 'bg-amber-400 pulse-dot' : 'bg-emerald-400 pulse-dot')
+      );
+
+      // Banner lỗi nếu có
+      const errBanner = document.getElementById('errorBanner');
+      if (ds.last_sync_error) {
+        errBanner.classList.remove('hidden');
+        document.getElementById('errorBannerMsg').textContent = ds.last_sync_error;
+      } else {
+        errBanner.classList.add('hidden');
+      }
+
+      // Cập nhật trạng thái kết nối trong Tab Cấu hình
       const cfg = APP_STATE.config;
       document.getElementById('cfgSheetUrl').value = cfg.google_sheet_url || '';
       document.getElementById('cfgTgToken').value = APP_STATE.has_telegram_token ? '__KEEP__' : '';
       document.getElementById('tgStatusHint').textContent = APP_STATE.has_telegram_token
-        ? `Đã lưu token (${cfg.telegram_bot_token_masked}) ${APP_STATE.bot_username ? '— Đang chạy @' + APP_STATE.bot_username : ''}`
+        ? `Đã lưu token (${cfg.telegram_bot_token_masked}) ${APP_STATE.bot_username ? '— Đang kết nối @' + APP_STATE.bot_username : ''}`
         : 'Chưa cấu hình Telegram Bot Token.';
       document.getElementById('cfgTgChats').value = cfg.telegram_chat_ids || '';
       document.getElementById('cfgWebhook').value = cfg.webhook_url || '';
       document.getElementById('cfgAdvanceDays').value = cfg.advance_days || '3,2,0';
       document.getElementById('cfgNotifyTime').value = cfg.notify_time || '08:00';
 
+      document.getElementById('sheetConnDot').className = 'w-2 h-2 rounded-full ' + (ds.last_sync_error ? 'bg-red-500' : (isDemo ? 'bg-amber-400' : 'bg-emerald-400'));
+      document.getElementById('sheetConnLabel').textContent = ds.last_sync_error ? 'Lỗi kết nối' : (isDemo ? 'Dữ liệu mẫu' : 'Đã kết nối');
+
+      const botReady = Boolean(APP_STATE.has_telegram_token || cfg.webhook_url);
+      document.getElementById('botConnDot').className = 'w-2 h-2 rounded-full ' + (botReady ? 'bg-emerald-400' : 'bg-amber-400');
+      document.getElementById('botConnLabel').textContent = APP_STATE.bot_username ? `@${APP_STATE.bot_username}` : (botReady ? 'Đã cấu hình' : 'Chưa gắn Bot');
+
+      // Cập nhật thanh tiến độ hoàn thiện dữ liệu ở Tab 2
+      const completeCount = (ds.members || []).filter(m => !(m.missing_fields || []).length).length;
+      const pct = s.total > 0 ? Math.round((completeCount / s.total) * 100) : 0;
+      document.getElementById('auditProgressLabel').textContent = `Đã đầy đủ ${completeCount} / ${s.total} thành viên (${pct}%)`;
+      document.getElementById('auditProgressBar').style.width = `${pct}%`;
+
       renderUpcoming();
       renderMissingTable();
     }
 
-    function escapeHtml(str) {
-      return String(str || '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
-    }
-
+    /* -------------------------------------------------------------------------
+       TAB 1: Render thẻ thành viên 2 cột + Khung xem trước bài đăng Facebook
+       ------------------------------------------------------------------------- */
     function renderUpcoming() {
       const windowDays = parseInt(document.getElementById('windowDays').value || '3', 10);
       const members = (APP_STATE?.dataset?.members || [])
@@ -313,86 +1357,295 @@
 
       const container = document.getElementById('upcomingList');
       if (!members.length) {
-        container.innerHTML = `<div class="card p-8 text-center text-slate-400 text-sm">Không có thành viên nào có sinh nhật trong ${windowDays} ngày tới. Hãy thử mở rộng bộ lọc ngày hoặc kiểm tra mục Rà soát thiếu Ngày sinh.</div>`;
+        container.innerHTML = `
+          <div class="card p-10 text-center space-y-3">
+            <div class="w-14 h-14 rounded-2xl mx-auto flex items-center justify-center" style="background: var(--surface-2); color: var(--text-muted);">
+              <svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/><path d="m9 16 2 2 4-4"/>
+              </svg>
+            </div>
+            <div class="text-base font-bold" style="color: var(--text-primary);">Không có sinh nhật nào trong ${windowDays} ngày tới</div>
+            <p class="text-xs max-w-md mx-auto" style="color: var(--text-muted);">
+              Bạn có thể mở rộng bộ lọc sang 7–30 ngày tới, hoặc kiểm tra tab Rà soát thiếu thông tin để bổ sung ngày sinh cho các thành viên chưa có lịch.
+            </p>
+            <div class="pt-1 flex justify-center gap-2">
+              <button type="button" onclick="document.getElementById('windowDays').value='14'; renderUpcoming();" class="btn-secondary px-3.5 py-1.5 text-xs font-semibold">Xem 14 ngày tới</button>
+              <button type="button" onclick="quickFilterFromStat('no_dob')" class="btn-primary px-3.5 py-1.5 text-xs font-semibold">Rà soát thiếu Ngày sinh</button>
+            </div>
+          </div>
+        `;
         return;
       }
 
       container.innerHTML = members.map(m => {
-        const badgeColor = m.days_until === 0 ? 'bg-pink-600 text-white' : (m.days_until <= 3 ? 'bg-emerald-600 text-white' : 'bg-slate-700 text-slate-200');
-        const badgeText = m.days_until === 0 ? '🎂 HÔM NAY SINH NHẬT!' : `⏰ Còn ${m.days_until} ngày (${m.dob_display})`;
-        const warnings = (m.missing_fields || []).map(w => `<span class="px-2 py-0.5 text-xs rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">⚠️ Thiếu ${escapeHtml(w)}</span>`).join(' ');
+        const isToday = m.days_until === 0;
+        const cardCls = isToday ? 'card card-birthday-today p-5 sm:p-6' : 'card p-5 sm:p-6';
+
+        // Hệ thống màu badge đếm ngược rõ ràng theo mức độ ưu tiên
+        let countdownBadge = '';
+        if (isToday) {
+          countdownBadge = `
+            <span class="bday-ribbon inline-flex items-center gap-1.5">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 21v-8a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8"/><path d="M2 21h20"/><path d="M12 7v4"/><path d="M12 3h.01"/></svg>
+              <span>HÔM NAY SINH NHẬT! · ${escapeHtml(m.dob_display)}</span>
+            </span>`;
+        } else if (m.days_until === 1) {
+          countdownBadge = `
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold tabular-nums" style="background: rgba(249,115,22,0.16); color: #FB923C; border: 1px solid rgba(249,115,22,0.35);">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+              <span>Còn 1 ngày (${escapeHtml(m.dob_display)})</span>
+            </span>`;
+        } else if (m.days_until <= 3) {
+          countdownBadge = `
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold tabular-nums" style="background: var(--success-soft); color: #4ADE80; border: 1px solid rgba(34,197,94,0.32);">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+              <span>Còn ${m.days_until} ngày (${escapeHtml(m.dob_display)})</span>
+            </span>`;
+        } else {
+          countdownBadge = `
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold tabular-nums" style="background: var(--surface-2); color: var(--text-secondary); border: 1px solid var(--border-strong);">
+              <span>Còn ${m.days_until} ngày (${escapeHtml(m.dob_display)})</span>
+            </span>`;
+        }
+
+        const missingList = m.missing_fields || [];
+        const warningsHtml = missingList.length
+          ? missingList.map(w => `
+              <span class="inline-flex items-center gap-1 px-2.5 py-0.5 text-[11px] font-semibold rounded-md" style="background: var(--warning-soft); color: #FBBF24; border: 1px solid rgba(245,158,11,0.3);">
+                <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+                <span>Thiếu ${escapeHtml(w)}</span>
+              </span>`).join('')
+          : `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 text-[11px] font-semibold rounded-md" style="background: var(--success-soft); color: #4ADE80;">
+               <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M20 6 9 17l-5-5"/></svg>
+               <span>Đủ thông tin đăng bài</span>
+             </span>`;
+
+        const isEditOpen = Boolean(CARD_EDIT_MODE[m.member_key]);
+        const initials = getAvatarInitials(m.full_name);
+        const avatarBg = getAvatarGradient(m.full_name);
+        const classFaculty = [m.class_name, m.faculty].filter(Boolean).join(' · ') || 'Chưa cập nhật Lớp/Khoa';
 
         return `
-          <div class="card p-5 space-y-4">
-            <div class="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <div class="flex flex-wrap items-center gap-2">
-                  <span class="px-2.5 py-1 text-xs font-bold rounded-full ${badgeColor}">${badgeText}</span>
-                  <h3 class="text-lg font-bold text-white">${escapeHtml(m.full_name)}</h3>
-                  <span class="text-xs px-2 py-0.5 rounded bg-blue-500/20 text-blue-300">${escapeHtml(m.gen || 'Chưa rõ Thế hệ')}</span>
-                  <span class="text-xs px-2 py-0.5 rounded bg-purple-500/20 text-purple-300">${escapeHtml(m.dept || 'Chưa có Ban')}</span>
-                </div>
-                <div class="text-xs text-slate-400 mt-1">
-                  Dòng ${m.sheet_row} • Xưng hô: <b>${escapeHtml(m.pronoun)}</b> • Lớp/Khoa: ${escapeHtml([m.class_name, m.faculty].filter(Boolean).join(' - ') || '—')}
-                </div>
-                <div class="flex flex-wrap gap-1.5 mt-2">${warnings || '<span class="text-xs text-emerald-400">✅ Đủ thông tin đăng bài</span>'}</div>
-              </div>
-              <div class="flex items-center gap-2">
-                <select onchange="switchCardTemplate('${m.member_key}', this.value)" class="text-xs py-1.5 px-2">
-                  <option value="standard">Mẫu chuẩn SGUET</option>
-                  <option value="warm">Mẫu Ấm áp</option>
-                  <option value="energetic">Mẫu Bùng nổ</option>
-                </select>
-                <button onclick="copyCardDraft('${m.member_key}')" class="px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-xs font-semibold text-white">
-                  📋 Copy Content
-                </button>
-              </div>
-            </div>
+          <article class="${cardCls}">
+            <div class="grid lg:grid-cols-12 gap-5 lg:gap-6 items-start">
 
-            <!-- Inline quick patch for missing info -->
-            <div class="grid grid-cols-1 md:grid-cols-4 gap-2 bg-slate-900/60 p-3 rounded-lg border border-slate-800">
-              <input id="up_dept_${m.member_key}" value="${escapeHtml(m.dept)}" placeholder="Bổ sung Ban (VD: Truyền thông)" class="text-xs" />
-              <select id="up_pro_${m.member_key}" class="text-xs">
-                <option value="anh" ${m.pronoun === 'anh' ? 'selected' : ''}>Anh (Chàng trai)</option>
-                <option value="chị" ${m.pronoun === 'chị' ? 'selected' : ''}>Chị (Cô gái)</option>
-                <option value="bạn" ${m.pronoun === 'bạn' ? 'selected' : ''}>Bạn</option>
-              </select>
-              <input id="up_fb_${m.member_key}" value="${escapeHtml(m.fb_link)}" placeholder="Dán Link Facebook để gắn tag..." class="text-xs" />
-              <button onclick="saveQuickPatch('${m.member_key}')" class="px-3 py-1.5 rounded bg-slate-700 hover:bg-slate-600 text-xs font-semibold text-white">
-                💾 Cập nhật & Sinh lại bài
-              </button>
-            </div>
+              <!-- CỘT TRÁI (5/12): Hồ sơ thành viên + Cảnh báo + Khối sửa nhanh đóng/mở -->
+              <div class="lg:col-span-5 space-y-4">
+                <div>${countdownBadge}</div>
 
-            <textarea id="draft_${m.member_key}" rows="7" class="w-full text-sm leading-relaxed font-mono">${escapeHtml(m.drafts.standard)}</textarea>
-          </div>
+                <div class="flex items-start gap-3.5">
+                  <div class="w-12 h-12 rounded-2xl flex items-center justify-center text-white font-extrabold text-sm tracking-wide shrink-0 shadow-md" style="background: ${avatarBg};">
+                    ${escapeHtml(initials)}
+                  </div>
+                  <div class="min-w-0 flex-1">
+                    <h3 class="text-lg font-bold leading-snug" style="color: var(--text-primary);">${escapeHtml(m.full_name)}</h3>
+                    <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
+                      <span class="px-2.5 py-0.5 text-xs font-bold rounded-md" style="background: rgba(99,102,241,0.16); color: #A5B4FC; border: 1px solid rgba(99,102,241,0.3);">
+                        ${escapeHtml(m.gen || 'Chưa rõ Khóa')}
+                      </span>
+                      <span class="px-2.5 py-0.5 text-xs font-semibold rounded-md" style="${getDeptBadgeStyle(m.dept)}">
+                        ${escapeHtml(m.dept || 'Chưa có Ban')}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Danh sách Meta gọn có icon -->
+                <ul class="space-y-1.5 text-xs pt-1" style="color: var(--text-secondary);">
+                  <li class="flex items-center gap-2">
+                    <svg class="w-3.5 h-3.5 shrink-0" style="color: var(--text-muted);" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" x2="20" y1="9" y2="9"/><line x1="4" x2="20" y1="15" y2="15"/><line x1="10" x2="8" y1="3" y2="21"/><line x1="16" x2="14" y1="3" y2="21"/></svg>
+                    <span>Dòng Sheet <b class="tabular-nums">#${m.sheet_row}</b> · Xưng hô: <b class="capitalize">${escapeHtml(m.pronoun)}</b></span>
+                  </li>
+                  <li class="flex items-start gap-2">
+                    <svg class="w-3.5 h-3.5 shrink-0 mt-0.5" style="color: var(--text-muted);" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>
+                    <span class="leading-relaxed">${escapeHtml(classFaculty)}</span>
+                  </li>
+                </ul>
+
+                <!-- Các chip cảnh báo thiếu thông tin -->
+                <div class="flex flex-wrap gap-1.5">${warningsHtml}</div>
+
+                <!-- Accordion đóng/mở Form sửa nhanh Ban & Link FB -->
+                <details class="quick-edit-drawer rounded-xl border" style="background: var(--surface-2); border-color: var(--border-strong);" ${missingList.length ? 'open' : ''}>
+                  <summary class="px-3.5 py-2.5 text-xs font-semibold flex items-center justify-between" style="color: var(--text-primary);">
+                    <span class="inline-flex items-center gap-2">
+                      <svg class="w-3.5 h-3.5 text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                      <span>Sửa / Bổ sung Ban &amp; Link FB</span>
+                    </span>
+                    <svg class="w-4 h-4 chevron-icon transition-transform" style="color: var(--text-muted);" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+                  </summary>
+                  <div class="p-3.5 pt-2 space-y-2.5 border-t" style="border-color: var(--border);">
+                    <div class="grid grid-cols-2 gap-2">
+                      <div>
+                        <label class="text-[11px] block mb-1" style="color: var(--text-muted);">Ban chuyên môn</label>
+                        <input id="up_dept_${m.member_key}" value="${escapeHtml(m.dept)}" placeholder="VD: Truyền thông" class="w-full text-xs" />
+                      </div>
+                      <div>
+                        <label class="text-[11px] block mb-1" style="color: var(--text-muted);">Xưng hô</label>
+                        <select id="up_pro_${m.member_key}" class="w-full text-xs">
+                          <option value="anh" ${m.pronoun === 'anh' ? 'selected' : ''}>Anh (Chàng trai)</option>
+                          <option value="chị" ${m.pronoun === 'chị' ? 'selected' : ''}>Chị (Cô gái)</option>
+                          <option value="bạn" ${m.pronoun === 'bạn' ? 'selected' : ''}>Bạn</option>
+                        </select>
+                      </div>
+                    </div>
+                    <div>
+                      <label class="text-[11px] block mb-1" style="color: var(--text-muted);">Link Facebook cá nhân / trong group</label>
+                      <input id="up_fb_${m.member_key}" value="${escapeHtml(m.fb_link)}" placeholder="https://www.facebook.com/..." class="w-full text-xs" />
+                    </div>
+                    <button type="button" onclick="saveQuickPatch('${m.member_key}', this)" class="btn-secondary w-full py-2 text-xs font-semibold inline-flex items-center justify-center gap-1.5">
+                      <svg class="w-3.5 h-3.5 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M20 6 9 17l-5-5"/></svg>
+                      <span>Cập nhật &amp; Sinh lại bài</span>
+                    </button>
+                  </div>
+                </details>
+              </div>
+
+              <!-- CỘT PHẢI (7/12): Khung xem trước bài đăng Facebook + Thanh công cụ Copy -->
+              <div class="lg:col-span-7 fb-preview-shell space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <span class="text-[11px] font-bold uppercase tracking-wider inline-flex items-center gap-1.5" style="color: var(--text-muted);">
+                    <svg class="w-3.5 h-3.5 text-blue-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"/></svg>
+                    <span>Xem trước bài đăng Fanpage</span>
+                  </span>
+                  <button type="button" onclick="toggleCardEdit('${m.member_key}')" class="text-xs font-semibold px-2.5 py-1 rounded-lg border transition inline-flex items-center gap-1.5" style="background: var(--surface); border-color: var(--border-strong); color: var(--text-secondary);">
+                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                    <span id="editBtnLabel_${m.member_key}">${isEditOpen ? 'Xem trước bài' : 'Chỉnh sửa trực tiếp'}</span>
+                  </button>
+                </div>
+
+                <!-- Hộp bài đăng Facebook -->
+                <div class="fb-post-box space-y-3">
+                  <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-full flex items-center justify-center font-extrabold text-xs text-white shrink-0" style="background: var(--primary-grad);">SG</div>
+                    <div>
+                      <div class="text-xs sm:text-sm font-bold flex items-center gap-1" style="color: var(--text-primary);">
+                        <span>SGUET - CLB Hỗ trợ Sinh viên ĐH Công nghệ</span>
+                        <svg class="w-3.5 h-3.5 text-blue-400 shrink-0" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10 10-4.5 10-10S17.5 2 12 2zm-1.9 14.7L6 12.6l1.5-1.5 2.6 2.6 6.4-6.4 1.5 1.5-7.9 7.9z"/></svg>
+                      </div>
+                      <div class="text-[11px] flex items-center gap-1" style="color: var(--text-muted);">
+                        <span>Vừa xong · Công khai</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Nội dung bài đăng hiển thị tự nhiên (highlight tag xanh) -->
+                  <div id="fbPreview_${m.member_key}" class="fb-post-body ${isEditOpen ? 'hidden' : ''}">${formatFacebookPreviewHtml(m.drafts.standard)}</div>
+
+                  <!-- Textarea gốc #draft_{key} giữ nguyên ID, dùng font sans-serif đồng bộ -->
+                  <textarea id="draft_${m.member_key}" oninput="syncCardPreviewFromTextarea('${m.member_key}')" rows="7" class="${isEditOpen ? '' : 'hidden'} w-full text-sm leading-relaxed">${escapeHtml(m.drafts.standard)}</textarea>
+                </div>
+
+                <!-- Thanh công cụ bên dưới khung bài đăng -->
+                <div class="flex flex-wrap items-center justify-between gap-2.5 pt-0.5">
+                  <div class="flex items-center gap-2">
+                    <select id="tplSelect_${m.member_key}" onchange="switchCardTemplate('${m.member_key}', this.value)" class="text-xs py-2 px-2.5 font-semibold">
+                      <option value="standard">Mẫu chuẩn SGUET</option>
+                      <option value="warm">Mẫu Ấm áp</option>
+                      <option value="energetic">Mẫu Bùng nổ</option>
+                    </select>
+                    <button type="button" onclick="regenerateCardDraft('${m.member_key}')" title="Khôi phục / Sinh lại bài theo mẫu đang chọn" class="btn-secondary px-3 py-2 text-xs font-semibold inline-flex items-center gap-1.5">
+                      <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+                      <span>Sinh lại bài</span>
+                    </button>
+                  </div>
+
+                  <button type="button" id="copyBtn_${m.member_key}" onclick="copyCardDraft('${m.member_key}', this)" class="btn-primary px-4 py-2 text-xs sm:text-sm inline-flex items-center gap-2">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>
+                    </svg>
+                    <span>Copy Content</span>
+                  </button>
+                </div>
+              </div>
+
+            </div>
+          </article>
         `;
       }).join('');
+    }
+
+    function syncCardPreviewFromTextarea(key) {
+      const ta = document.getElementById('draft_' + key);
+      const pv = document.getElementById('fbPreview_' + key);
+      if (ta && pv) pv.innerHTML = formatFacebookPreviewHtml(ta.value);
+    }
+
+    function toggleCardEdit(key) {
+      CARD_EDIT_MODE[key] = !CARD_EDIT_MODE[key];
+      const isEdit = CARD_EDIT_MODE[key];
+      const ta = document.getElementById('draft_' + key);
+      const pv = document.getElementById('fbPreview_' + key);
+      const lbl = document.getElementById('editBtnLabel_' + key);
+      if (ta && pv) {
+        ta.classList.toggle('hidden', !isEdit);
+        pv.classList.toggle('hidden', isEdit);
+        if (isEdit) ta.focus();
+      }
+      if (lbl) lbl.textContent = isEdit ? 'Xem trước bài' : 'Chỉnh sửa trực tiếp';
     }
 
     function switchCardTemplate(key, tpl) {
       const m = (APP_STATE?.dataset?.members || []).find(x => x.member_key === key);
       if (m && m.drafts[tpl]) {
-        document.getElementById('draft_' + key).value = m.drafts[tpl];
+        const ta = document.getElementById('draft_' + key);
+        if (ta) ta.value = m.drafts[tpl];
+        syncCardPreviewFromTextarea(key);
       }
     }
 
-    function copyCardDraft(key) {
-      const el = document.getElementById('draft_' + key);
-      if (el) copyText(el.value);
+    function regenerateCardDraft(key) {
+      const sel = document.getElementById('tplSelect_' + key);
+      const tpl = sel ? sel.value : 'standard';
+      switchCardTemplate(key, tpl);
+      showToast('Đã khôi phục nội dung theo mẫu ' + (tpl === 'warm' ? 'Ấm áp' : tpl === 'energetic' ? 'Bùng nổ' : 'chuẩn SGUET'));
     }
 
-    async function saveQuickPatch(key) {
+    function copyCardDraft(key, btnEl) {
+      const el = document.getElementById('draft_' + key);
+      const targetBtn = btnEl || document.getElementById('copyBtn_' + key);
+      if (el) copyText(el.value, targetBtn);
+    }
+
+    async function saveQuickPatch(key, btnEl) {
       const dept = document.getElementById('up_dept_' + key).value;
       const pronoun = document.getElementById('up_pro_' + key).value;
       const fb_link = document.getElementById('up_fb_' + key).value;
-      const res = await fetch(`/api/members/${key}/override`, {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({dept, pronoun, fb_link})
-      });
-      APP_STATE = await res.json();
-      renderAll();
-      showToast('✅ Đã cập nhật thông tin & tạo lại bài đăng!');
+      if (btnEl) btnEl.disabled = true;
+
+      try {
+        if (IS_STANDALONE_PREVIEW) {
+          const m = APP_STATE.dataset.members.find(x => x.member_key === key);
+          if (m) {
+            m.dept = dept.trim();
+            m.pronoun = pronoun;
+            m.fb_link = fb_link.trim();
+            recomputeMockSummary();
+          }
+        } else {
+          const res = await fetch(`/api/members/${key}/override`, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({dept, pronoun, fb_link})
+          });
+          APP_STATE = await res.json();
+        }
+        renderAll();
+        showToast('Đã cập nhật thông tin & tạo lại bài đăng');
+      } finally {
+        if (btnEl) btnEl.disabled = false;
+      }
+    }
+
+    /* -------------------------------------------------------------------------
+       TAB 2: Bảng rà soát thiếu thông tin & Sửa inline từng dòng
+       ------------------------------------------------------------------------- */
+    function applyEmailHintToInput(key, hintVal) {
+      const inp = document.getElementById('tb_dob_' + key);
+      if (inp) {
+        inp.value = hintVal.replace(/^năm\s+/i, '01/01/');
+        inp.focus();
+      }
     }
 
     function renderMissingTable() {
@@ -412,48 +1665,112 @@
         return true;
       });
 
+      document.getElementById('missingCountBadge').textContent = `${list.length} thành viên`;
       const tbody = document.getElementById('missingTableBody');
+      if (!list.length) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="8" class="py-10 px-4 text-center text-xs" style="color: var(--text-muted);">
+              Không có thành viên nào khớp bộ lọc hiện tại.
+            </td>
+          </tr>`;
+        return;
+      }
+
       const slice = list.slice(0, 150);
       tbody.innerHTML = slice.map(m => `
-        <tr class="hover:bg-slate-800/50">
-          <td class="p-3 text-slate-400 text-xs">#${m.sheet_row}</td>
-          <td class="p-3">
-            <div class="font-semibold text-white">${escapeHtml(m.full_name)}</div>
-            <div class="text-xs text-slate-400">${escapeHtml(m.email || m.class_name || '')}</div>
-            ${m.email_dob_hint ? `<div class="text-[11px] text-sky-400 mt-0.5">💡 Gợi ý từ Gmail: <b>${escapeHtml(m.email_dob_hint)}</b></div>` : ''}
+        <tr class="transition hover:bg-white/[0.03]">
+          <td class="py-3 px-4 text-xs tabular-nums font-medium" style="color: var(--text-muted);">#${m.sheet_row}</td>
+          <td class="py-3 px-4 min-w-[200px]">
+            <div class="font-semibold text-sm" style="color: var(--text-primary);">${escapeHtml(m.full_name)}</div>
+            <div class="text-xs truncate max-w-[230px]" style="color: var(--text-muted);">${escapeHtml(m.email || m.class_name || '—')}</div>
+            ${m.email_dob_hint ? `
+              <button type="button" onclick="applyEmailHintToInput('${m.member_key}', '${escapeHtml(m.email_dob_hint)}')" class="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold" style="background: var(--info-soft); color: var(--info);" title="Bấm để điền nhanh vào ô Ngày sinh">
+                <span>Gợi ý Gmail: ${escapeHtml(m.email_dob_hint)} (Bấm điền)</span>
+              </button>` : ''}
           </td>
-          <td class="p-2"><input id="tb_dob_${m.member_key}" value="${escapeHtml(m.dob_display || m.dob_raw)}" placeholder="${escapeHtml(m.email_dob_hint || 'DD/MM/YYYY')}" class="w-28 text-xs" /></td>
-          <td class="p-2"><input id="tb_gen_${m.member_key}" value="${escapeHtml(m.gen)}" placeholder="S4, S11..." class="w-16 text-xs" /></td>
-          <td class="p-2"><input id="tb_dept_${m.member_key}" value="${escapeHtml(m.dept)}" placeholder="Truyền thông..." class="w-32 text-xs" /></td>
-          <td class="p-2">
+          <td class="py-2.5 px-3"><input id="tb_dob_${m.member_key}" value="${escapeHtml(m.dob_display || m.dob_raw || '')}" placeholder="${escapeHtml(m.email_dob_hint || 'DD/MM/YYYY')}" class="w-32 text-xs tabular-nums" /></td>
+          <td class="py-2.5 px-3"><input id="tb_gen_${m.member_key}" value="${escapeHtml(m.gen)}" placeholder="S4, S11..." class="w-20 text-xs" /></td>
+          <td class="py-2.5 px-3"><input id="tb_dept_${m.member_key}" value="${escapeHtml(m.dept)}" placeholder="Truyền thông..." class="w-36 text-xs" /></td>
+          <td class="py-2.5 px-3">
             <select id="tb_pro_${m.member_key}" class="text-xs">
               <option value="anh" ${m.pronoun === 'anh' ? 'selected' : ''}>Anh</option>
               <option value="chị" ${m.pronoun === 'chị' ? 'selected' : ''}>Chị</option>
               <option value="bạn" ${m.pronoun === 'bạn' ? 'selected' : ''}>Bạn</option>
             </select>
           </td>
-          <td class="p-2"><input id="tb_fb_${m.member_key}" value="${escapeHtml(m.fb_link)}" placeholder="https://facebook.com/..." class="w-44 text-xs" /></td>
-          <td class="p-2">
-            <button onclick="saveRowOverride('${m.member_key}')" class="px-2.5 py-1.5 rounded bg-blue-600 hover:bg-blue-500 text-xs font-semibold text-white">Lưu</button>
+          <td class="py-2.5 px-3"><input id="tb_fb_${m.member_key}" value="${escapeHtml(m.fb_link)}" placeholder="https://facebook.com/..." class="w-48 text-xs" /></td>
+          <td class="py-2.5 px-4 text-right">
+            <button type="button" onclick="saveRowOverride('${m.member_key}', this)" class="btn-primary px-3 py-1.5 text-xs inline-flex items-center gap-1.5">
+              <span>Lưu</span>
+            </button>
           </td>
         </tr>
       `).join('');
     }
 
-    async function saveRowOverride(key) {
+    async function saveRowOverride(key, btnEl) {
       const dob = document.getElementById('tb_dob_' + key).value;
       const gen = document.getElementById('tb_gen_' + key).value;
       const dept = document.getElementById('tb_dept_' + key).value;
       const pronoun = document.getElementById('tb_pro_' + key).value;
       const fb_link = document.getElementById('tb_fb_' + key).value;
-      const res = await fetch(`/api/members/${key}/override`, {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({dob, gen, dept, pronoun, fb_link})
-      });
-      APP_STATE = await res.json();
-      renderAll();
-      showToast('✅ Đã lưu bổ sung thông tin thành viên!');
+
+      if (btnEl) {
+        btnEl.disabled = true;
+        btnEl.innerHTML = '<span>Đang lưu...</span>';
+      }
+
+      try {
+        if (IS_STANDALONE_PREVIEW) {
+          const m = APP_STATE.dataset.members.find(x => x.member_key === key);
+          if (m) {
+            m.dob_display = dob.trim();
+            if (m.dob_display && m.days_until === null) m.days_until = 14;
+            m.gen = gen.trim();
+            m.dept = dept.trim();
+            m.pronoun = pronoun;
+            m.fb_link = fb_link.trim();
+            recomputeMockSummary();
+          }
+        } else {
+          const res = await fetch(`/api/members/${key}/override`, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({dob, gen, dept, pronoun, fb_link})
+          });
+          APP_STATE = await res.json();
+        }
+        renderAll();
+        showToast('Đã lưu bổ sung thông tin thành viên');
+      } finally {
+        if (btnEl) btnEl.disabled = false;
+      }
+    }
+
+    /* -------------------------------------------------------------------------
+       TAB 3: Tạo nhanh Content SGUET & Live Preview
+       ------------------------------------------------------------------------- */
+    let STUDIO_EDIT_MODE = false;
+    function toggleStudioEditMode() {
+      STUDIO_EDIT_MODE = !STUDIO_EDIT_MODE;
+      const ta = document.getElementById('qgOutput');
+      const pv = document.getElementById('qgFbRendered');
+      const lbl = document.getElementById('qgToggleEditLabel');
+      ta.classList.toggle('hidden', !STUDIO_EDIT_MODE);
+      pv.classList.toggle('hidden', STUDIO_EDIT_MODE);
+      lbl.textContent = STUDIO_EDIT_MODE ? 'Xem khung Facebook' : 'Chỉnh sửa chữ';
+      if (STUDIO_EDIT_MODE) ta.focus();
+    }
+
+    function renderStudioFbPreview() {
+      const txt = document.getElementById('qgOutput').value || '';
+      document.getElementById('qgFbRendered').innerHTML = formatFacebookPreviewHtml(txt);
+    }
+
+    function scheduleQuickGenLive() {
+      clearTimeout(QUICK_GEN_TIMER);
+      QUICK_GEN_TIMER = setTimeout(() => runQuickGen(), 180);
     }
 
     async function runQuickGen() {
@@ -464,23 +1781,52 @@
         pronoun: document.getElementById('qgPronoun').value,
         fb_link: document.getElementById('qgFb').value,
       };
-      const res = await fetch('/api/generate', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify(payload)
-      });
-      const data = await res.json();
-      QUICK_DRAFTS = data.drafts;
-      updateQuickGenDisplay();
+
+      if (IS_STANDALONE_PREVIEW) {
+        const autoPronoun = payload.pronoun || (/(\bthị\b|trang|연|liên|thu|hương|thảo|duyên)/i.test(payload.full_name) ? 'chị' : 'anh');
+        QUICK_DRAFTS = buildClientDrafts({ ...payload, pronoun: autoPronoun });
+        updateQuickGenDisplay();
+        return;
+      }
+
+      try {
+        const res = await fetch('/api/generate', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        QUICK_DRAFTS = data.drafts;
+        updateQuickGenDisplay();
+      } catch (_) {
+        QUICK_DRAFTS = buildClientDrafts({ ...payload, pronoun: payload.pronoun || 'anh' });
+        updateQuickGenDisplay();
+      }
     }
 
     function updateQuickGenDisplay() {
       if (!QUICK_DRAFTS) return;
       const style = document.getElementById('qgStyle').value;
       document.getElementById('qgOutput').value = QUICK_DRAFTS[style] || QUICK_DRAFTS.standard;
+      renderStudioFbPreview();
+    }
+
+    /* -------------------------------------------------------------------------
+       TAB 4 & Header Actions: Cấu hình, Upload, Đồng bộ & Bắn thông báo Bot
+       ------------------------------------------------------------------------- */
+    async function testConnectionStatus() {
+      const btn = document.getElementById('btnTestSheet');
+      btn.disabled = true;
+      try {
+        await saveConfig();
+      } finally {
+        btn.disabled = false;
+      }
     }
 
     async function saveConfig() {
+      const btn = document.getElementById('btnSaveConfig');
+      if (btn) btn.disabled = true;
       const payload = {
         google_sheet_url: document.getElementById('cfgSheetUrl').value,
         telegram_bot_token: document.getElementById('cfgTgToken').value,
@@ -489,20 +1835,35 @@
         advance_days: document.getElementById('cfgAdvanceDays').value,
         notify_time: document.getElementById('cfgNotifyTime').value,
       };
-      const res = await fetch('/api/config', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify(payload)
-      });
-      APP_STATE = await res.json();
-      renderAll();
-      showToast('✅ Đã lưu cấu hình & đồng bộ!');
+      try {
+        if (IS_STANDALONE_PREVIEW) {
+          APP_STATE.config = { ...APP_STATE.config, ...payload };
+          APP_STATE.has_telegram_token = Boolean(payload.telegram_bot_token);
+          renderAll();
+          showToast('Đã lưu cấu hình trên phiên xem trước');
+          return;
+        }
+        const res = await fetch('/api/config', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify(payload)
+        });
+        APP_STATE = await res.json();
+        renderAll();
+        showToast('Đã lưu cấu hình & đồng bộ nguồn dữ liệu');
+      } finally {
+        if (btn) btn.disabled = false;
+      }
     }
 
     async function uploadSheetFile() {
       const inp = document.getElementById('sheetFileInput');
       if (!inp.files.length) {
-        showToast('⚠️ Hãy chọn file .xlsx hoặc .csv trước!');
+        showToast('⚠️ Hãy chọn file .xlsx hoặc .csv trước khi tải lên');
+        return;
+      }
+      if (IS_STANDALONE_PREVIEW) {
+        showToast('Đang ở chế độ HTML độc lập — hãy tải file lên bản chạy trên Render');
         return;
       }
       const fd = new FormData();
@@ -515,30 +1876,58 @@
       }
       APP_STATE = await res.json();
       renderAll();
-      showToast('✅ Đã nạp danh sách Gia Phả SGUET thành công!');
+      showToast('Đã nạp danh sách Gia Phả SGUET thành công');
     }
 
     async function syncSheet() {
-      showToast('🔄 Đang đồng bộ từ Google Sheet...');
-      const res = await fetch('/api/sync', { method: 'POST' });
-      APP_STATE = await res.json();
-      renderAll();
-      showToast(APP_STATE.dataset.last_sync_error ? '⚠️ ' + APP_STATE.dataset.last_sync_error : '✅ Đồng bộ hoàn tất!');
+      const icon = document.getElementById('iconSyncHeader');
+      const btn = document.getElementById('btnSyncHeader');
+      if (icon) icon.classList.add('spin-anim');
+      if (btn) btn.disabled = true;
+      showToast('Đang đồng bộ dữ liệu từ Google Sheet...');
+
+      try {
+        if (IS_STANDALONE_PREVIEW) {
+          await new Promise(r => setTimeout(r, 450));
+          renderAll();
+          showToast('Đã làm mới dữ liệu mẫu thành công');
+          return;
+        }
+        const res = await fetch('/api/sync', { method: 'POST' });
+        APP_STATE = await res.json();
+        renderAll();
+        showToast(APP_STATE.dataset.last_sync_error ? '⚠️ ' + APP_STATE.dataset.last_sync_error : 'Đồng bộ Google Sheet hoàn tất');
+      } finally {
+        if (icon) icon.classList.remove('spin-anim');
+        if (btn) btn.disabled = false;
+      }
     }
 
     async function triggerNotifyTest() {
-      showToast('🚀 Đang kiểm tra & bắn thông báo sinh nhật (0–3 ngày tới)...');
-      const res = await fetch('/api/notify/test?days=3', { method: 'POST' });
-      const data = await res.json();
-      if (!data.channels_configured) {
-        showToast(`⚠️ Tìm thấy ${data.matched_members} người sắp SN, nhưng chưa điền Telegram Token/Chat ID hoặc Webhook ở tab Cấu hình!`);
-        switchTab('config');
-        return;
-      }
-      if (data.errors && data.errors.length) {
-        showToast('⚠️ Lỗi gửi: ' + data.errors[0]);
-      } else {
-        showToast(`✅ Đã gửi ${data.sent_count}/${data.matched_members} thông báo & bài nháp về Bot!`);
+      const btn = document.getElementById('btnNotifyHeader');
+      if (btn) btn.disabled = true;
+      showToast('Đang kiểm tra & bắn thông báo sinh nhật (0–3 ngày tới)...');
+
+      try {
+        if (IS_STANDALONE_PREVIEW) {
+          showToast('⚠️ Tìm thấy 4 người sắp sinh nhật — Hãy gắn Telegram Token/Webhook trên Render để gửi thật');
+          switchTab('config');
+          return;
+        }
+        const res = await fetch('/api/notify/test?days=3', { method: 'POST' });
+        const data = await res.json();
+        if (!data.channels_configured) {
+          showToast(`⚠️ Tìm thấy ${data.matched_members} người sắp SN, nhưng chưa điền Telegram Token/Chat ID hoặc Webhook!`);
+          switchTab('config');
+          return;
+        }
+        if (data.errors && data.errors.length) {
+          showToast('⚠️ Lỗi gửi: ' + data.errors[0]);
+        } else {
+          showToast(`Đã gửi ${data.sent_count}/${data.matched_members} thông báo & bài nháp về Bot`);
+        }
+      } finally {
+        if (btn) btn.disabled = false;
       }
     }
 
