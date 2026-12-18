@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SGUET Birthday Bot & Content Studio</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #0f172a; color: #e2e8f0; }
+    .card { background: #1e293b; border: 1px solid #334155; border-radius: 0.875rem; }
+    .tab-active { background: #2563eb; color: #fff; }
+    .tab-inactive { background: #1e293b; color: #94a3b8; border: 1px solid #334155; }
+    textarea, input, select { background: #0f172a; border: 1px solid #334155; color: #f8fafc; border-radius: 0.5rem; padding: 0.5rem 0.75rem; }
+    textarea:focus, input:focus, select:focus { outline: none; border-color: #3b82f6; }
+  </style>
+</head>
+<body class="min-h-screen pb-16">
+  <!-- Header -->
+  <header class="border-b border-slate-800 bg-slate-900/90 sticky top-0 z-30 backdrop-blur">
+    <div class="max-w-7xl mx-auto px-4 py-4 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="px-2.5 py-1 text-xs font-bold rounded-full bg-blue-600/20 text-blue-400 border border-blue-500/30">SGUET</span>
+          <h1 class="text-xl font-bold text-white">Gia Phả SGUET — Birthday Bot & Content Studio</h1>
+        </div>
+        <p class="text-xs text-slate-400 mt-0.5" id="syncStatusText">Đang tải dữ liệu...</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <button onclick="syncSheet()" class="px-3.5 py-2 text-sm font-medium rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 transition">
+          🔄 Đồng bộ Sheet
+        </button>
+        <button onclick="triggerNotifyTest()" class="px-3.5 py-2 text-sm font-medium rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white transition">
+          🚀 Bắn thông báo Bot ngay
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 mt-6 space-y-6">
+    <!-- Toast -->
+    <div id="toast" class="hidden fixed bottom-5 right-5 z-50 px-4 py-3 rounded-xl bg-blue-600 text-white text-sm font-medium shadow-xl"></div>
+
+    <!-- Stats Row -->
+    <div class="grid grid-cols-2 md:grid-cols-5 gap-3" id="statsGrid">
+      <div class="card p-4">
+        <div class="text-xs text-slate-400">Tổng thành viên</div>
+        <div class="text-2xl font-bold text-white mt-1" id="stTotal">0</div>
+      </div>
+      <div class="card p-4 border-emerald-500/40">
+        <div class="text-xs text-emerald-400">Sắp sinh nhật (0–3 ngày)</div>
+        <div class="text-2xl font-bold text-emerald-300 mt-1" id="stUpcoming">0</div>
+      </div>
+      <div class="card p-4 border-amber-500/40">
+        <div class="text-xs text-amber-400">Thiếu Ngày sinh</div>
+        <div class="text-2xl font-bold text-amber-300 mt-1" id="stMissDob">0</div>
+      </div>
+      <div class="card p-4 border-orange-500/40">
+        <div class="text-xs text-orange-400">Thiếu cột Ban</div>
+        <div class="text-2xl font-bold text-orange-300 mt-1" id="stMissDept">0</div>
+      </div>
+      <div class="card p-4 border-sky-500/40">
+        <div class="text-xs text-sky-400">Gợi ý ngày sinh từ Gmail</div>
+        <div class="text-2xl font-bold text-sky-300 mt-1" id="stHints">0</div>
+      </div>
+    </div>
+
+    <!-- Tabs -->
+    <div class="flex flex-wrap gap-2">
+      <button id="tabBtn-upcoming" onclick="switchTab('upcoming')" class="px-4 py-2 rounded-lg text-sm font-semibold tab-active">
+        🎂 Sắp sinh nhật & Gợi ý Content (T-3, T-2, Hôm nay)
+      </button>
+      <button id="tabBtn-missing" onclick="switchTab('missing')" class="px-4 py-2 rounded-lg text-sm font-semibold tab-inactive">
+        ⚠️ Rà soát thiếu thông tin & Bổ sung nhanh
+      </button>
+      <button id="tabBtn-studio" onclick="switchTab('studio')" class="px-4 py-2 rounded-lg text-sm font-semibold tab-inactive">
+        ✍️ Tạo nhanh Content SGUET
+      </button>
+      <button id="tabBtn-config" onclick="switchTab('config')" class="px-4 py-2 rounded-lg text-sm font-semibold tab-inactive">
+        ⚙️ Cấu hình Google Sheet & Telegram/Webhook Bot
+      </button>
+    </div>
+
+    <!-- TAB 1: UPCOMING BIRTHDAYS & DRAFTS -->
+    <section id="tab-upcoming" class="space-y-4">
+      <div class="card p-4 flex flex-wrap items-center justify-between gap-3">
+        <div class="text-sm text-slate-300">
+          Hiển thị thành viên có sinh nhật trong
+          <select id="windowDays" onchange="renderUpcoming()" class="mx-1 py-1 px-2 text-sm">
+            <option value="3">3 ngày tới (chuẩn nhắc bài 2-3 ngày)</option>
+            <option value="7">7 ngày tới</option>
+            <option value="14">14 ngày tới</option>
+            <option value="30">30 ngày tới</option>
+            <option value="366">Tất cả người có ngày sinh</option>
+          </select>
+        </div>
+        <div class="text-xs text-slate-400">Bấm "Sửa/Bổ sung Ban & Link FB" trên từng thẻ để cập nhật bài viết ngay lập tức.</div>
+      </div>
+      <div id="upcomingList" class="space-y-4"></div>
+    </section>
+
+    <!-- TAB 2: MISSING INFO AUDIT -->
+    <section id="tab-missing" class="hidden space-y-4">
+      <div class="card p-4 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <input id="searchMember" oninput="renderMissingTable()" placeholder="Tìm họ tên, thế hệ S4, S11, Gmail..." class="w-64 text-sm" />
+          <select id="missingFilter" onchange="renderMissingTable()" class="text-sm">
+            <option value="all_missing">Tất cả người đang thiếu thông tin</option>
+            <option value="email_hint">💡 Có gợi ý Ngày/Năm sinh từ Gmail</option>
+            <option value="no_dob">Thiếu Ngày sinh</option>
+            <option value="no_dept">Thiếu cột Ban</option>
+            <option value="all">Toàn bộ danh sách</option>
+          </select>
+        </div>
+        <div class="text-xs text-slate-400">Mọi chỉnh sửa tại đây được lưu bền vững, không bị mất khi đồng bộ lại Sheet.</div>
+      </div>
+      <div class="card overflow-x-auto">
+        <table class="w-full text-sm text-left">
+          <thead class="text-xs uppercase bg-slate-900/70 text-slate-400 border-b border-slate-700">
+            <tr>
+              <th class="p-3">Dòng</th>
+              <th class="p-3">Họ và tên</th>
+              <th class="p-3">Ngày sinh (DD/MM/YYYY)</th>
+              <th class="p-3">Thế hệ</th>
+              <th class="p-3">Ban (Truyền thông...)</th>
+              <th class="p-3">Xưng hô</th>
+              <th class="p-3">Link Facebook tag</th>
+              <th class="p-3">Thao tác</th>
+            </tr>
+          </thead>
+          <tbody id="missingTableBody" class="divide-y divide-slate-800"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TAB 3: INSTANT CONTENT STUDIO -->
+    <section id="tab-studio" class="hidden">
+      <div class="grid md:grid-cols-12 gap-5">
+        <div class="md:col-span-5 card p-5 space-y-3">
+          <h2 class="font-bold text-white text-base">Nhập thông tin thành viên SGUET</h2>
+          <div>
+            <label class="text-xs text-slate-400 block mb-1">Họ và tên đầy đủ</label>
+            <input id="qgName" value="Nguyễn Khắc An" class="w-full text-sm" />
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="text-xs text-slate-400 block mb-1">Thế hệ (S0..S13)</label>
+              <input id="qgGen" value="S11" class="w-full text-sm" />
+            </div>
+            <div>
+              <label class="text-xs text-slate-400 block mb-1">Xưng hô</label>
+              <select id="qgPronoun" class="w-full text-sm">
+                <option value="">Tự động nhận diện (Anh/Chị)</option>
+                <option value="anh">Anh (Chàng trai)</option>
+                <option value="chị">Chị (Cô gái)</option>
+                <option value="bạn">Bạn (Thành viên)</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label class="text-xs text-slate-400 block mb-1">Ban chuyên môn (để trống sẽ tự dùng fallback SGUET)</label>
+            <input id="qgDept" value="Truyền thông" placeholder="VD: Truyền thông / Sự kiện / Đối ngoại / Nhân sự / Hậu cần" class="w-full text-sm" />
+          </div>
+          <div>
+            <label class="text-xs text-slate-400 block mb-1">Link Facebook (để gắn tag Markdown)</label>
+            <input id="qgFb" value="https://www.facebook.com/groups/3811021055857781/user/100014239770496/" class="w-full text-sm" />
+          </div>
+          <button onclick="runQuickGen()" class="w-full py-2.5 rounded-lg bg-blue-600 hover:bg-blue-500 font-semibold text-sm text-white transition">
+            ✨ Tạo 3 mẫu Content chúc sinh nhật
+          </button>
+        </div>
+
+        <div class="md:col-span-7 card p-5 space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="font-bold text-white text-base">Kết quả bài đăng gợi ý</h2>
+            <select id="qgStyle" onchange="updateQuickGenDisplay()" class="text-xs py-1 px-2">
+              <option value="standard">Mẫu 1: Chuẩn gốc SGUET (100% khớp mẫu)</option>
+              <option value="warm">Mẫu 2: Ấm áp & Kỷ niệm</option>
+              <option value="energetic">Mẫu 3: Năng động & Bùng nổ</option>
+            </select>
+          </div>
+          <textarea id="qgOutput" rows="12" class="w-full text-sm leading-relaxed font-mono"></textarea>
+          <button onclick="copyText(document.getElementById('qgOutput').value)" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold text-white">
+            📋 Copy bài đăng
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: CONFIGURATION -->
+    <section id="tab-config" class="hidden">
+      <div class="grid md:grid-cols-2 gap-5">
+        <div class="card p-5 space-y-4">
+          <h2 class="font-bold text-white text-base">1. Nguồn dữ liệu Gia Phả SGUET</h2>
+          <div>
+            <label class="text-xs text-slate-400 block mb-1">Link Google Sheet (chế độ Bất kỳ ai có liên kết đều có thể xem)</label>
+            <input id="cfgSheetUrl" placeholder="https://docs.google.com/spreadsheets/d/.../edit#gid=0" class="w-full text-sm" />
+          </div>
+          <div class="p-3 rounded-lg bg-slate-900/70 border border-slate-800 space-y-2">
+            <div class="text-xs text-slate-300 font-semibold">Hoặc tải trực tiếp file Excel (.xlsx) / .csv từ Google Sheet (nếu file bị khoá Chỉ xem nội bộ):</div>
+            <input type="file" id="sheetFileInput" accept=".xlsx,.xlsm,.csv" class="w-full text-xs" />
+            <button onclick="uploadSheetFile()" class="px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-xs font-semibold text-white">
+              📤 Tải file lên & Phân tích ngay
+            </button>
+          </div>
+        </div>
+
+        <div class="card p-5 space-y-4">
+          <h2 class="font-bold text-white text-base">2. Cấu hình Bot Thông Báo Tự Động (Trước 2–3 ngày)</h2>
+          <div>
+            <label class="text-xs text-slate-400 block mb-1">Telegram Bot Token (tạo từ @BotFather)</label>
+            <input id="cfgTgToken" type="password" placeholder="VD: 8238191430:AAE6r6Psg..." class="w-full text-sm" />
+            <p class="text-[11px] text-slate-400 mt-1" id="tgStatusHint"></p>
+          </div>
+          <div>
+            <label class="text-xs text-slate-400 block mb-1">Telegram Chat ID nhận thông báo (gõ /start vào bot là tự điền!)</label>
+            <input id="cfgTgChats" placeholder="VD: -100123456789, 543219876" class="w-full text-sm" />
+          </div>
+          <div>
+            <label class="text-xs text-slate-400 block mb-1">Discord / Slack / Zalo / n8n Webhook URL (tuỳ chọn)</label>
+            <input id="cfgWebhook" placeholder="https://discord.com/api/webhooks/..." class="w-full text-sm" />
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="text-xs text-slate-400 block mb-1">Các mốc ngày nhắc trước</label>
+              <input id="cfgAdvanceDays" placeholder="3,2,0" class="w-full text-sm" />
+              <span class="text-[11px] text-slate-500">3,2,0 = nhắc trước 3 ngày, 2 ngày & đúng ngày SN</span>
+            </div>
+            <div>
+              <label class="text-xs text-slate-400 block mb-1">Giờ báo hằng ngày (GMT+7)</label>
+              <input id="cfgNotifyTime" placeholder="08:00" class="w-full text-sm" />
+              <span class="text-[11px] text-slate-500">Cron API: <code>/api/cron/run</code></span>
+            </div>
+          </div>
+          <button onclick="saveConfig()" class="w-full py-2.5 rounded-lg bg-blue-600 hover:bg-blue-500 font-semibold text-sm text-white transition">
+            💾 Lưu cấu hình & Kích hoạt Bot
+          </button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    let APP_STATE = null;
+    let QUICK_DRAFTS = null;
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      setTimeout(() => el.classList.add('hidden'), 3200);
+    }
+
+    function copyText(txt) {
+      navigator.clipboard.writeText(txt);
+      showToast('✅ Đã copy content vào clipboard!');
+    }
+
+    function switchTab(tab) {
+      ['upcoming', 'missing', 'studio', 'config'].forEach(t => {
+        document.getElementById('tab-' + t).classList.toggle('hidden', t !== tab);
+        const btn = document.getElementById('tabBtn-' + t);
+        btn.className = 'px-4 py-2 rounded-lg text-sm font-semibold ' + (t === tab ? 'tab-active' : 'tab-inactive');
+      });
+    }
+
+    async function loadState() {
+      const res = await fetch('/api/state');
+      APP_STATE = await res.json();
+      renderAll();
+    }
+
+    function renderAll() {
+      if (!APP_STATE) return;
+      const ds = APP_STATE.dataset;
+      const s = ds.summary;
+
+      document.getElementById('stTotal').textContent = s.total;
+      document.getElementById('stUpcoming').textContent = s.upcoming_3d;
+      document.getElementById('stMissDob').textContent = s.missing_dob;
+      document.getElementById('stMissDept').textContent = s.missing_dept;
+      document.getElementById('stHints').textContent = s.email_hints_found;
+
+      let statusParts = [`Nguồn: ${ds.source === 'demo_sample' ? 'Dữ liệu mẫu SGUET (Hãy dán link Google Sheet ở mục Cấu hình)' : ds.source}`];
+      if (ds.last_sync_at) statusParts.push(`Cập nhật: ${ds.last_sync_at}`);
+      if (APP_STATE.bot_username) statusParts.push(`Telegram Bot: @${APP_STATE.bot_username} (Online)`);
+      if (ds.last_sync_error) statusParts.push(`⚠️ Lỗi Sheet: ${ds.last_sync_error}`);
+      document.getElementById('syncStatusText').textContent = statusParts.join('  •  ');
+
+      const cfg = APP_STATE.config;
+      document.getElementById('cfgSheetUrl').value = cfg.google_sheet_url || '';
+      document.getElementById('cfgTgToken').value = APP_STATE.has_telegram_token ? '__KEEP__' : '';
+      document.getElementById('tgStatusHint').textContent = APP_STATE.has_telegram_token
+        ? `Đã lưu token (${cfg.telegram_bot_token_masked}) ${APP_STATE.bot_username ? '— Đang chạy @' + APP_STATE.bot_username : ''}`
+        : 'Chưa cấu hình Telegram Bot Token.';
+      document.getElementById('cfgTgChats').value = cfg.telegram_chat_ids || '';
+      document.getElementById('cfgWebhook').value = cfg.webhook_url || '';
+      document.getElementById('cfgAdvanceDays').value = cfg.advance_days || '3,2,0';
+      document.getElementById('cfgNotifyTime').value = cfg.notify_time || '08:00';
+
+      renderUpcoming();
+      renderMissingTable();
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+    }
+
+    function renderUpcoming() {
+      const windowDays = parseInt(document.getElementById('windowDays').value || '3', 10);
+      const members = (APP_STATE?.dataset?.members || [])
+        .filter(m => m.days_until !== null && m.days_until <= windowDays)
+        .sort((a, b) => a.days_until - b.days_until);
+
+      const container = document.getElementById('upcomingList');
+      if (!members.length) {
+        container.innerHTML = `<div class="card p-8 text-center text-slate-400 text-sm">Không có thành viên nào có sinh nhật trong ${windowDays} ngày tới. Hãy thử mở rộng bộ lọc ngày hoặc kiểm tra mục Rà soát thiếu Ngày sinh.</div>`;
+        return;
+      }
+
+      container.innerHTML = members.map(m => {
+        const badgeColor = m.days_until === 0 ? 'bg-pink-600 text-white' : (m.days_until <= 3 ? 'bg-emerald-600 text-white' : 'bg-slate-700 text-slate-200');
+        const badgeText = m.days_until === 0 ? '🎂 HÔM NAY SINH NHẬT!' : `⏰ Còn ${m.days_until} ngày (${m.dob_display})`;
+        const warnings = (m.missing_fields || []).map(w => `<span class="px-2 py-0.5 text-xs rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">⚠️ Thiếu ${escapeHtml(w)}</span>`).join(' ');
+
+        return `
+          <div class="card p-5 space-y-4">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="px-2.5 py-1 text-xs font-bold rounded-full ${badgeColor}">${badgeText}</span>
+                  <h3 class="text-lg font-bold text-white">${escapeHtml(m.full_name)}</h3>
+                  <span class="text-xs px-2 py-0.5 rounded bg-blue-500/20 text-blue-300">${escapeHtml(m.gen || 'Chưa rõ Thế hệ')}</span>
+                  <span class="text-xs px-2 py-0.5 rounded bg-purple-500/20 text-purple-300">${escapeHtml(m.dept || 'Chưa có Ban')}</span>
+                </div>
+                <div class="text-xs text-slate-400 mt-1">
+                  Dòng ${m.sheet_row} • Xưng hô: <b>${escapeHtml(m.pronoun)}</b> • Lớp/Khoa: ${escapeHtml([m.class_name, m.faculty].filter(Boolean).join(' - ') || '—')}
+                </div>
+                <div class="flex flex-wrap gap-1.5 mt-2">${warnings || '<span class="text-xs text-emerald-400">✅ Đủ thông tin đăng bài</span>'}</div>
+              </div>
+              <div class="flex items-center gap-2">
+                <select onchange="switchCardTemplate('${m.member_key}', this.value)" class="text-xs py-1.5 px-2">
+                  <option value="standard">Mẫu chuẩn SGUET</option>
+                  <option value="warm">Mẫu Ấm áp</option>
+                  <option value="energetic">Mẫu Bùng nổ</option>
+                </select>
+                <button onclick="copyCardDraft('${m.member_key}')" class="px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-xs font-semibold text-white">
+                  📋 Copy Content
+                </button>
+              </div>
+            </div>
+
+            <!-- Inline quick patch for missing info -->
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-2 bg-slate-900/60 p-3 rounded-lg border border-slate-800">
+              <input id="up_dept_${m.member_key}" value="${escapeHtml(m.dept)}" placeholder="Bổ sung Ban (VD: Truyền thông)" class="text-xs" />
+              <select id="up_pro_${m.member_key}" class="text-xs">
+                <option value="anh" ${m.pronoun === 'anh' ? 'selected' : ''}>Anh (Chàng trai)</option>
+                <option value="chị" ${m.pronoun === 'chị' ? 'selected' : ''}>Chị (Cô gái)</option>
+                <option value="bạn" ${m.pronoun === 'bạn' ? 'selected' : ''}>Bạn</option>
+              </select>
+              <input id="up_fb_${m.member_key}" value="${escapeHtml(m.fb_link)}" placeholder="Dán Link Facebook để gắn tag..." class="text-xs" />
+              <button onclick="saveQuickPatch('${m.member_key}')" class="px-3 py-1.5 rounded bg-slate-700 hover:bg-slate-600 text-xs font-semibold text-white">
+                💾 Cập nhật & Sinh lại bài
+              </button>
+            </div>
+
+            <textarea id="draft_${m.member_key}" rows="7" class="w-full text-sm leading-relaxed font-mono">${escapeHtml(m.drafts.standard)}</textarea>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function switchCardTemplate(key, tpl) {
+      const m = (APP_STATE?.dataset?.members || []).find(x => x.member_key === key);
+      if (m && m.drafts[tpl]) {
+        document.getElementById('draft_' + key).value = m.drafts[tpl];
+      }
+    }
+
+    function copyCardDraft(key) {
+      const el = document.getElementById('draft_' + key);
+      if (el) copyText(el.value);
+    }
+
+    async function saveQuickPatch(key) {
+      const dept = document.getElementById('up_dept_' + key).value;
+      const pronoun = document.getElementById('up_pro_' + key).value;
+      const fb_link = document.getElementById('up_fb_' + key).value;
+      const res = await fetch(`/api/members/${key}/override`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({dept, pronoun, fb_link})
+      });
+      APP_STATE = await res.json();
+      renderAll();
+      showToast('✅ Đã cập nhật thông tin & tạo lại bài đăng!');
+    }
+
+    function renderMissingTable() {
+      const q = (document.getElementById('searchMember').value || '').toLowerCase().trim();
+      const mode = document.getElementById('missingFilter').value;
+      let list = APP_STATE?.dataset?.members || [];
+
+      list = list.filter(m => {
+        if (q) {
+          const hay = `${m.full_name} ${m.gen} ${m.dept} ${m.email} ${m.class_name}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        if (mode === 'all_missing') return (m.missing_fields || []).length > 0;
+        if (mode === 'email_hint') return Boolean(m.email_dob_hint);
+        if (mode === 'no_dob') return (m.missing_fields || []).includes('Ngày sinh');
+        if (mode === 'no_dept') return (m.missing_fields || []).includes('Ban');
+        return true;
+      });
+
+      const tbody = document.getElementById('missingTableBody');
+      const slice = list.slice(0, 150);
+      tbody.innerHTML = slice.map(m => `
+        <tr class="hover:bg-slate-800/50">
+          <td class="p-3 text-slate-400 text-xs">#${m.sheet_row}</td>
+          <td class="p-3">
+            <div class="font-semibold text-white">${escapeHtml(m.full_name)}</div>
+            <div class="text-xs text-slate-400">${escapeHtml(m.email || m.class_name || '')}</div>
+            ${m.email_dob_hint ? `<div class="text-[11px] text-sky-400 mt-0.5">💡 Gợi ý từ Gmail: <b>${escapeHtml(m.email_dob_hint)}</b></div>` : ''}
+          </td>
+          <td class="p-2"><input id="tb_dob_${m.member_key}" value="${escapeHtml(m.dob_display || m.dob_raw)}" placeholder="${escapeHtml(m.email_dob_hint || 'DD/MM/YYYY')}" class="w-28 text-xs" /></td>
+          <td class="p-2"><input id="tb_gen_${m.member_key}" value="${escapeHtml(m.gen)}" placeholder="S4, S11..." class="w-16 text-xs" /></td>
+          <td class="p-2"><input id="tb_dept_${m.member_key}" value="${escapeHtml(m.dept)}" placeholder="Truyền thông..." class="w-32 text-xs" /></td>
+          <td class="p-2">
+            <select id="tb_pro_${m.member_key}" class="text-xs">
+              <option value="anh" ${m.pronoun === 'anh' ? 'selected' : ''}>Anh</option>
+              <option value="chị" ${m.pronoun === 'chị' ? 'selected' : ''}>Chị</option>
+              <option value="bạn" ${m.pronoun === 'bạn' ? 'selected' : ''}>Bạn</option>
+            </select>
+          </td>
+          <td class="p-2"><input id="tb_fb_${m.member_key}" value="${escapeHtml(m.fb_link)}" placeholder="https://facebook.com/..." class="w-44 text-xs" /></td>
+          <td class="p-2">
+            <button onclick="saveRowOverride('${m.member_key}')" class="px-2.5 py-1.5 rounded bg-blue-600 hover:bg-blue-500 text-xs font-semibold text-white">Lưu</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    async function saveRowOverride(key) {
+      const dob = document.getElementById('tb_dob_' + key).value;
+      const gen = document.getElementById('tb_gen_' + key).value;
+      const dept = document.getElementById('tb_dept_' + key).value;
+      const pronoun = document.getElementById('tb_pro_' + key).value;
+      const fb_link = document.getElementById('tb_fb_' + key).value;
+      const res = await fetch(`/api/members/${key}/override`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({dob, gen, dept, pronoun, fb_link})
+      });
+      APP_STATE = await res.json();
+      renderAll();
+      showToast('✅ Đã lưu bổ sung thông tin thành viên!');
+    }
+
+    async function runQuickGen() {
+      const payload = {
+        full_name: document.getElementById('qgName').value,
+        gen: document.getElementById('qgGen').value,
+        dept: document.getElementById('qgDept').value,
+        pronoun: document.getElementById('qgPronoun').value,
+        fb_link: document.getElementById('qgFb').value,
+      };
+      const res = await fetch('/api/generate', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      QUICK_DRAFTS = data.drafts;
+      updateQuickGenDisplay();
+    }
+
+    function updateQuickGenDisplay() {
+      if (!QUICK_DRAFTS) return;
+      const style = document.getElementById('qgStyle').value;
+      document.getElementById('qgOutput').value = QUICK_DRAFTS[style] || QUICK_DRAFTS.standard;
+    }
+
+    async function saveConfig() {
+      const payload = {
+        google_sheet_url: document.getElementById('cfgSheetUrl').value,
+        telegram_bot_token: document.getElementById('cfgTgToken').value,
+        telegram_chat_ids: document.getElementById('cfgTgChats').value,
+        webhook_url: document.getElementById('cfgWebhook').value,
+        advance_days: document.getElementById('cfgAdvanceDays').value,
+        notify_time: document.getElementById('cfgNotifyTime').value,
+      };
+      const res = await fetch('/api/config', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(payload)
+      });
+      APP_STATE = await res.json();
+      renderAll();
+      showToast('✅ Đã lưu cấu hình & đồng bộ!');
+    }
+
+    async function uploadSheetFile() {
+      const inp = document.getElementById('sheetFileInput');
+      if (!inp.files.length) {
+        showToast('⚠️ Hãy chọn file .xlsx hoặc .csv trước!');
+        return;
+      }
+      const fd = new FormData();
+      fd.append('file', inp.files[0]);
+      const res = await fetch('/api/upload', { method: 'POST', body: fd });
+      if (!res.ok) {
+        const err = await res.json();
+        showToast('❌ Lỗi: ' + (err.detail || 'Không đọc được file'));
+        return;
+      }
+      APP_STATE = await res.json();
+      renderAll();
+      showToast('✅ Đã nạp danh sách Gia Phả SGUET thành công!');
+    }
+
+    async function syncSheet() {
+      showToast('🔄 Đang đồng bộ từ Google Sheet...');
+      const res = await fetch('/api/sync', { method: 'POST' });
+      APP_STATE = await res.json();
+      renderAll();
+      showToast(APP_STATE.dataset.last_sync_error ? '⚠️ ' + APP_STATE.dataset.last_sync_error : '✅ Đồng bộ hoàn tất!');
+    }
+
+    async function triggerNotifyTest() {
+      showToast('🚀 Đang kiểm tra & bắn thông báo sinh nhật (0–3 ngày tới)...');
+      const res = await fetch('/api/notify/test?days=3', { method: 'POST' });
+      const data = await res.json();
+      if (!data.channels_configured) {
+        showToast(`⚠️ Tìm thấy ${data.matched_members} người sắp SN, nhưng chưa điền Telegram Token/Chat ID hoặc Webhook ở tab Cấu hình!`);
+        switchTab('config');
+        return;
+      }
+      if (data.errors && data.errors.length) {
+        showToast('⚠️ Lỗi gửi: ' + data.errors[0]);
+      } else {
+        showToast(`✅ Đã gửi ${data.sent_count}/${data.matched_members} thông báo & bài nháp về Bot!`);
+      }
+    }
+
+    loadState().then(() => runQuickGen());
+  </script>
+</body>
+</html>

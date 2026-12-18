@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: sguet-birthday-bot
+    runtime: docker
+    plan: free
+    region: singapore
+    healthCheckPath: /health
+    envVars:
+      - key: TZ
+        value: Asia/Ho_Chi_Minh
+      - key: ADVANCE_DAYS
+        value: "3,2,0"
+      - key: NOTIFY_TIME
+        value: "08:00"
